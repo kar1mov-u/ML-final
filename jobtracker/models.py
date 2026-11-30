@@ -79,6 +79,49 @@ class LevelHints(BaseEstimator, TransformerMixin):
         return np.array(rows, dtype=float)
 
 
+# --- better reading of the same clues (experiment log row 29) --------------------------------
+# The first hints missed experience written as "от 2-х лет", "больше 2-х лет", "опыт не требуется",
+# "tajriba talab qilinmaydi", and level words inside hashtags ("#junior_dev"). In 158 of 250 posts
+# where they found nothing, the experience WAS stated. LevelHints/years_required stay unchanged
+# because the live v0 rule uses them; the new versions are used by the "_hints2" models.
+
+EDGE, END = r"(?<![^\W_])", r"(?![^\W_])"          # word edges that treat "_" as an edge too
+LEVEL_WORDS2 = {lvl: EDGE + pattern[2:-2] + END for lvl, pattern in LEVEL_WORDS.items()}
+YEARS2 = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:-?\s*(?:х|x|ти|и))?\s*\+?\s*"
+                    r"(?:years?|yrs?|год\w*|лет|yil\w*|йил\w*)", re.IGNORECASE)
+NO_EXPERIENCE = re.compile(r"без опыта|не требуется|no experience|not required|tajribasiz|"
+                           r"talab (?:qilinmaydi|etilmaydi)|shart emas", re.IGNORECASE)
+ONE_YEAR = re.compile(r"от года|1 года|bir yil", re.IGNORECASE)
+
+
+def read_years(text):
+    """Years of experience asked for, read more completely than years_required:
+    "no experience needed" -> 0, "от 2-х лет" -> 2, "от года" -> 1. None if not stated."""
+    if NO_EXPERIENCE.search(text):
+        return 0.0
+    match = YEARS2.search(text)
+    if match:
+        return float(match.group(1).replace(",", "."))
+    return 1.0 if ONE_YEAR.search(text) else None
+
+
+class LevelHints2(BaseEstimator, TransformerMixin):
+    """Same 7 yes/no hints as LevelHints, read with LEVEL_WORDS2 and read_years."""
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        rows = []
+        for text in X:
+            years = read_years(text)
+            words = [bool(re.search(p, text)) for p in LEVEL_WORDS2.values()]
+            buckets = [years is None] + ([False] * 3 if years is None else
+                                         [years < 1, 1 <= years < 3, years >= 3])
+            rows.append(words + buckets)
+        return np.array(rows, dtype=float)
+
+
 # --- smart baselines: simple rules, written as estimators so they fit in a Pipeline ----------
 
 class KeywordLevelRule(BaseEstimator, ClassifierMixin):
@@ -141,9 +184,9 @@ def tfidf():
                            token_pattern=r"(?u)\b\w+\b")
 
 
-def tfidf_and_hints():
+def tfidf_and_hints(hints=None):
     # the 7 hints get weight 3 so they are not drowned by thousands of word features
-    return FeatureUnion([("tfidf", tfidf()), ("hints", LevelHints())],
+    return FeatureUnion([("tfidf", tfidf()), ("hints", hints or LevelHints())],
                         transformer_weights={"tfidf": 1, "hints": 3})
 
 
@@ -164,6 +207,7 @@ def level_candidates():
         "logistic_regression": make(logreg(), tfidf()),
         "naive_bayes_hints": make(MultinomialNB(alpha=0.5), tfidf_and_hints()),
         "logistic_regression_hints": make(logreg(), tfidf_and_hints()),
+        "logistic_regression_hints2": make(logreg(), tfidf_and_hints(LevelHints2())),
     }
 
 
@@ -181,4 +225,6 @@ def salary_candidates():
         # learns log(salary): salaries are skewed, so this overestimates less often
         "linear_ridge_hints_log": make(TransformedTargetRegressor(
             regressor=Ridge(alpha=1.0), func=np.log, inverse_func=np.exp), tfidf_and_hints()),
+        "linear_ridge_hints2_log": make(TransformedTargetRegressor(
+            regressor=Ridge(alpha=1.0), func=np.log, inverse_func=np.exp), tfidf_and_hints(LevelHints2())),
     }

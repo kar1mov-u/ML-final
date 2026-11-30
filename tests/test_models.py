@@ -79,3 +79,13 @@ def test_reasons_explain_the_level():
     assert reasons("Senior Java developer, 5 years of experience") == [
         "the post names the level (senior)", "it asks for 5+ years of experience"]
     assert "guess" in reasons("Frontend developer kerak, React, JavaScript")[0]
+
+
+def test_read_years_reads_more_ways_of_writing_experience():
+    from jobtracker.models import read_years
+    assert read_years("Опыт работы от 2-х лет") == 2
+    assert read_years("Опыт работы: не требуется") == 0          # no experience -> junior
+    assert read_years("Tajriba talab qilinmaydi, o'qitamiz") == 0
+    assert read_years("опыт от года") == 1
+    assert read_years("3+ years of Python") == 3
+    assert read_years("Python, Django, PostgreSQL") is None

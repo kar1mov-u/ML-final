@@ -29,8 +29,8 @@ pasted text
 |---|---|---|---|---|---|---|
 | 1 | **Level, v0** (smart baseline) | junior / middle / senior? | nothing to learn, a rule (most frequent level as fallback) | level word in the text wins, else years asked for (<1 junior, 1–3 middle, 3+ senior) | macro F1 0.75 | **yes, now** |
 | 2 | **Salary, v0** (smart baseline) | USD per month? | 3,163 train posts with a salary | median salary of posts with the same title keyword ("python", "qa" …) | MAE $699 | **yes, now** |
-| 3 | **Level, v1 candidate** | junior / middle / senior? | 2,610 train posts with a known level | logistic regression on TF-IDF words + 7 "level hints" | macro F1 **0.83** | at release (week 13) |
-| 4 | **Salary, v1 candidate** | USD per month? | 3,163 train posts with a salary | Ridge (linear regression) on TF-IDF + 7 hints, learns log(salary) | MAE **$524**, 27% overestimated | at release (week 13) |
+| 3 | **Level, v1 candidate** | junior / middle / senior? | 2,610 train posts with a known level | logistic regression on TF-IDF words + 7 "level hints" (v2 reading: `read_years`) | macro F1 **0.84** | at release (week 13) |
+| 4 | **Salary, v1 candidate** | USD per month? | 3,163 train posts with a salary | Ridge (linear regression) on TF-IDF + 7 hints (v2 reading), learns log(salary) | MAE **$522**, 27% overestimated | at release (week 13) |
 | 5 | **Input check: vacancy?** | is the text an employer's vacancy? | 4,526 vacancies vs 281 ads/meetups + 2,128 job-seeker posts | logistic regression on TF-IDF | 99.9% of real vacancies not refused; 75% of job seekers refused | **yes, now** |
 | 6 | **Input check: IT?** | is it an IT job? | 3,421 IT vs 1,105 non-IT vacancies | logistic regression on TF-IDF | 95% of IT jobs no warning; 78% of non-IT warned | **yes, now** |
 | 7 | **Input check: word overlap** | is it like our data? | words in ≥3 real vacancies | share of the text's words we have seen | 99% of real vacancies pass | **yes, now** |
@@ -39,6 +39,8 @@ Also compared, not used (experiment log): dummy (always middle / median salary),
 logistic regression, kNN, decision tree, Naive Bayes + hints, kNN + hints.
 
 **The 7 level hints** = yes/no: mentions senior? middle? junior? asks for no years? <1 year? 1–3? 3+?
+Version 2 (`read_years`) also reads "от 2-х лет", "опыт не требуется" (= 0 years), "от года" and "#junior_dev".
+Skills: tried a skill-count feature, +0.005 only; skill names already help through the TF-IDF words.
 
 ## Where each model's labels come from
 - Level, salary, is-vacancy, is-IT: **Gemini** read every post and filled these fields (data cleaning
@@ -57,7 +59,7 @@ All use 5-fold time-ordered cross-validation (learn on older posts, check on new
 ## When they work well, and when not
 | Works well | Works badly (known, measured) |
 |---|---|
-| The post names the level → level F1 0.86 | Post states neither level nor years → level F1 0.55 |
+| The post names the level → level F1 0.86 | Post states neither level nor years → level F1 0.70 (was 0.55 before better experience reading) |
 | Uzbek posts → level 0.87, MAE $384 | English posts → MAE $737 (they pay most and vary most) |
 | Russian posts are the most common in the data (47%) | Russian level F1 only 0.77 (cause still open) |
 | Normal-length employer vacancies (99.9% accepted) | Russian job-seeker messages are not refused (seeker examples are Uzbek) |

@@ -13,13 +13,15 @@ Cross-validation on the training part (5 time-ordered folds; test set untouched 
 | Smart baseline (keyword rule / title-keyword median) | 0.75 | 699 |
 | Naive Bayes / Logistic regression | 0.35 / 0.56 | – |
 | Linear (Ridge) / kNN / Decision tree | – | 571 / 620 / 660 |
-| LogReg + level hints | **0.825** | – |
-| Ridge + level hints, log(salary) | – | **524** |
+| LogReg + level hints | 0.826 | – |
+| LogReg + level hints v2 (better experience reading) | **0.837** | – |
+| Ridge + level hints, log(salary) | – | 524 |
+| Ridge + level hints v2, log(salary) | – | **522** |
 
 Best so far (CV): **logistic regression + level hints, macro F1 0.825** and **Ridge + level hints on
 log(salary), MAE 524 USD, 27% overestimated by >30%** (experiment log rows 14 and 18).
 Honest view of the level score: 0.86 when the post names the level, 0.57 when it only gives years,
-**0.55 when it states neither** (the real guessing case; the keyword rule gets 0.18 there).
+**0.70 when the first hints found neither** (was 0.55; reading "от 2-х лет" / "опыт не требуется" fixed most).
 Salary range shown to users: half of real salaries fall within x0.74 – x1.5 of the estimate.
 By language (CV): level F1 uz 0.87 · en 0.86 · ru 0.77; salary MAE uz $384 · ru $577 · en $737. English
 posts have the largest dollar error because they pay the most and vary the most (median $1,280,

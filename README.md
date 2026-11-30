@@ -10,7 +10,7 @@ Cross-validation on the training part (5 time-ordered folds; test set untouched 
 | Model | Level macro F1 | Salary MAE (USD) |
 |---|---|---|
 | Dummy (most frequent / median) | 0.24 | 712 |
-| Smart baseline (keyword rule / title-keyword median) | **0.75** | 699 |
+| Smart baseline (keyword rule / title-keyword median) | 0.75 | 699 |
 | Naive Bayes / Logistic regression | 0.35 / 0.56 | – |
 | Linear (Ridge) / kNN / Decision tree | – | 571 / 620 / 660 |
 | LogReg + level hints | **0.825** | – |
@@ -18,6 +18,9 @@ Cross-validation on the training part (5 time-ordered folds; test set untouched 
 
 Best so far (CV): **logistic regression + level hints, macro F1 0.825** and **Ridge + level hints on
 log(salary), MAE 524 USD, 27% overestimated by >30%** (experiment log rows 14 and 18).
+Honest view of the level score: 0.86 when the post names the level, 0.57 when it only gives years,
+**0.55 when it states neither** (the real guessing case; the keyword rule gets 0.18 there).
+Salary range shown to users: half of real salaries fall within x0.74 – x1.5 of the estimate.
 Live now: `model_v0` (the two smart baselines). Live metric: _after release_.
 
 ## Architecture
@@ -107,7 +110,15 @@ database and models are on the volume, so posts, predictions and labels survive.
 Docker (see the comment at the top of the `Dockerfile`).
 
 ## What we learned
-_TBD_
+- **Biggest error source: the labels and the text, not the model.** Most posts state the level, so the
+  level task is largely reading; salaries for the same role vary 2x between companies, which no text
+  model can see (error analysis: salary typos such as "8 000 0000 so'm" are among the worst errors).
+- **The change that helped most: giving the model the rule's clues.** Seven yes/no "level hints"
+  (level word, years asked for) next to TF-IDF took logistic regression from 0.57 to 0.83 macro F1, and
+  learning log(salary) cut MAE from 571 to 524 USD and over-estimates from 39% to 27%.
+- **Main limitation: posts are not the market.** Posted salaries are not paid salaries, 7% of IT posts
+  hide the salary (40% of those are junior), and the learning curve is flat, so more posts alone will
+  not make the models much better.
 
 ## Team
 _TBD: names and who did what._

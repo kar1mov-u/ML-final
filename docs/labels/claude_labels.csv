@@ -1,0 +1,101 @@
+labeller,raw_id,is_it_job,level,salary_usd,note
+Claude (AI),4998,0,unknown,,"video editor; paid per video, not monthly"
+Claude (AI),6147,1,junior,640.0,"Junior/Middle named, first named taken; from 8 mln so'm"
+Claude (AI),3274,1,middle,750.0,"levels listed with tiers, 1+ yr; middle tier 500-1000"
+Claude (AI),1033,1,unknown,750.0,
+Claude (AI),5977,1,middle,600.0,
+Claude (AI),3887,0,middle,300.0,"mobilograf (video), 1 yr"
+Claude (AI),5498,1,middle,800.0,2+ yrs; 5-15 mln
+Claude (AI),791,1,junior,500.0,Strong Junior
+Claude (AI),3957,0,junior,2000.0,marketing apprentice; 10-40 mln after apprenticeship
+Claude (AI),130,0,unknown,600.0,"charger assembly, Arduino only when needed"
+Claude (AI),3038,1,senior,6500.0,"Senior/Lead, 5000-8000 net"
+Claude (AI),2519,1,middle,400.0,Middle+; from 5 mln
+Claude (AI),878,1,middle,1000.0,"IT project manager, 2 yrs; $1000+"
+Claude (AI),6007,0,middle,900.0,digital marketer
+Claude (AI),6038,1,middle,700.0,"Middle/Senior, + $700"
+Claude (AI),1904,1,junior,600.0,from $600
+Claude (AI),3799,1,senior,1000.0,4+ yrs; 5-20 mln
+Claude (AI),3012,0,unknown,,"meetup announcement, not a job"
+Claude (AI),313,1,senior,1000.0,3 yrs; from $1000
+Claude (AI),5009,1,unknown,240.0,full stack mentor (teaching programming)
+Claude (AI),5406,1,unknown,100.0,robotics teacher for kids; $100 stated (paid as % per pupil)
+Claude (AI),3811,0,unknown,760.0,sales manager
+Claude (AI),4260,0,unknown,240.0,sales consultant
+Claude (AI),6313,0,unknown,160.0,operations manager
+Claude (AI),908,1,middle,600.0,"middle+, $600+"
+Claude (AI),3403,1,unknown,250.0,
+Claude (AI),5618,1,unknown,360.0,sysadmin; 4-5 mln
+Claude (AI),5931,1,senior,1600.0,from 20 mln
+Claude (AI),1975,1,unknown,400.0,from 5 mln
+Claude (AI),1112,0,middle,350.0,"SEO specialist, 1 yr"
+Claude (AI),189,1,middle,3500.0,Middle/Senior; 2000-5000
+Claude (AI),5049,1,middle,,"QA, 1 yr"
+Claude (AI),4672,0,unknown,1320.0,SMM mentor
+Claude (AI),1079,1,middle,560.0,"programming teacher, 1+ yr; 5-9 mln"
+Claude (AI),6004,0,unknown,,content manager / design
+Claude (AI),6168,1,middle,400.0,"programming instructor, 2+ yrs; 4-6 mln part time"
+Claude (AI),3521,1,unknown,400.0,pinned copy of a vacancy
+Claude (AI),711,1,senior,1500.0,
+Claude (AI),2653,1,middle,2500.0,Middle/Senior; 2000-3000
+Claude (AI),3955,1,middle,2000.0,"Middle -> Senior, 3+ yrs; $2000+"
+Claude (AI),5055,0,unknown,,"SMM, negotiable"
+Claude (AI),375,1,senior,1300.0,"head of digitalisation dept (lead), 3+ yrs"
+Claude (AI),6022,0,unknown,160.0,call centre
+Claude (AI),4375,1,middle,3500.0,Middle+/Senior; 3000-4000
+Claude (AI),4450,0,unknown,,"channel ad, not a job"
+Claude (AI),5679,1,junior,,"$200 one-off, not monthly"
+Claude (AI),1261,1,middle,800.0,from 10 mln
+Claude (AI),3231,1,middle,500.0,Middle/Senior; 500$++
+Claude (AI),3558,1,senior,1200.0,'Старший' = senior; pinned copy
+Claude (AI),5853,1,middle,,Middle/Senior Node instructor; no salary
+Claude (AI),5727,1,unknown,,
+Claude (AI),2640,1,senior,700.0,from $700
+Claude (AI),3942,0,unknown,600.0,SMM; 5-10 mln
+Claude (AI),103,1,middle,800.0,QA 1+ yr
+Claude (AI),119,1,unknown,480.0,"teaching assistant, web programming; 5-7 mln"
+Claude (AI),4449,0,unknown,320.0,mobilograf; 3-5 mln
+Claude (AI),1607,1,unknown,1000.0,salary starts $1000
+Claude (AI),1505,1,middle,,"Middle/Senior; project-based pay, not monthly"
+Claude (AI),1683,1,middle,1500.0,named Middle (3 yrs asked)
+Claude (AI),723,1,senior,2750.0,2000-3500
+Claude (AI),2636,1,middle,900.0,Mid/Snr; 600-1200
+Claude (AI),1123,1,middle,1000.0,"mid-level, 2+ yrs; $1000+"
+Claude (AI),493,0,middle,400.0,"B2B sales, 2+ yrs; fix 5 mln"
+Claude (AI),1644,1,junior,450.0,game designer intern; from $450
+Claude (AI),6310,0,unknown,240.0,translator; 3+ mln
+Claude (AI),2287,1,middle,600.0,from $600
+Claude (AI),2142,1,senior,640.0,head of IT support (lead); 6-10 mln
+Claude (AI),4125,1,junior,1000.0,CRM setup apprentice; 5-20 mln after training
+Claude (AI),3847,0,unknown,240.0,sales; 3 mln
+Claude (AI),1148,1,middle,960.0,manual QA 1 yr; 8-16 mln
+Claude (AI),4153,0,middle,240.0,"sales, 1 yr; 3 mln"
+Claude (AI),1177,1,middle,4500.0,2+ yrs; 3500-5500
+Claude (AI),5903,1,junior,750.0,Junior/Middle; 500-1000
+Claude (AI),2595,1,middle,600.0,1 yr; 400-800
+Claude (AI),6137,1,middle,2520.0,Middle/Senior; $10-20/hour x 168
+Claude (AI),3076,1,middle,1800.0,Middle/Middle+; 15-30 mln
+Claude (AI),3944,1,middle,1250.0,2-5 yrs; 1000-1500
+Claude (AI),4219,0,middle,800.0,"accountant, 2 yrs"
+Claude (AI),3542,0,unknown,,"salary survey, not a job"
+Claude (AI),4280,0,unknown,,"meetup, not a job"
+Claude (AI),3305,1,senior,1600.0,3 yrs; from 20 mln
+Claude (AI),5563,1,unknown,1000.0,"game studio, several roles; $1000+"
+Claude (AI),1006,1,unknown,840.0,web development teachers; 6-15 mln
+Claude (AI),5095,0,junior,,"HR internship, unpaid"
+Claude (AI),4540,1,unknown,400.0,5+ mln
+Claude (AI),172,1,middle,1250.0,sysadmin 2-3 yrs; 1000-1500
+Claude (AI),3262,1,junior,350.0,"Junior/Middle/Senior; from $350, paid per project"
+Claude (AI),4904,0,unknown,160.0,graphic designer; 2 mln+
+Claude (AI),804,1,senior,3000.0,from $3000
+Claude (AI),2380,1,middle,1500.0,2 yrs; 1000-2000
+Claude (AI),629,1,middle,640.0,network admin Middle/Senior; from 8 mln
+Claude (AI),5230,1,junior,,"PM internship, unpaid"
+Claude (AI),4616,0,unknown,,"channel promo, not a job"
+Claude (AI),5179,1,junior,650.0,Junior/Middle; 500-800
+Claude (AI),343,1,junior,320.0,Junior+; from 4 mln
+Claude (AI),4652,0,unknown,400.0,SMM; 3-7 mln
+Claude (AI),4437,0,junior,640.0,"HR recruiter, no experience needed; 3-13 mln"
+Claude (AI),2779,1,middle,1150.0,2+ yrs; 800-1500
+Claude (AI),961,1,unknown,1600.0,IT project manager (pinned copy); 15-25 mln
+Claude (AI),6120,0,unknown,400.0,marketing manager; from $400

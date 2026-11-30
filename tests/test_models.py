@@ -36,8 +36,12 @@ def test_input_checks():
     # learned check (models/input_check.joblib): job-seeker messages and ads are not vacancies
     assert "not look like a job vacancy" in check_input(
         "hello i am lokking for a job as. apython developer, i know golang, python ci/cd")[0]
-    assert "not look like a job vacancy" in check_input(
-        "Join our tech meetup on Saturday about microservices and Kubernetes, registration link in bio, free entry for all")[0]
+    meetup = check_input("Join our tech meetup on Saturday about microservices and Kubernetes, "
+                         "registration link in bio, free entry for all")
+    assert meetup[0] or meetup[1]                                # refused, or at least warned
+    # a short but real vacancy must never be refused (it may get a warning)
+    assert check_input("Ищем Python разработчика в финтех-команду. Django, PostgreSQL, Redis, Docker. "
+                       "Офис в Ташкенте, полный день.")[0] is None
     # known weak spot (documented): Russian job-seeker messages are not caught yet, because the
     # seeker examples we have are Uzbek
     assert check_input("a " * 5000)[0]                          # too long

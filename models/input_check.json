@@ -1,10 +1,11 @@
 {
-  "created": "2026-11-30T18:01:23+05:00",
+  "created": "2026-11-30T18:25:21+05:00",
   "train_posts": 6935,
   "job_posts": 4526,
   "job_seeker_posts": 2128,
   "not_job_posts": 281,
   "cutoffs": {
+    "vacancy_reject": 0.2675007370418958,
     "vacancy": 0.3707346833065254,
     "it": 0.3577433082947265,
     "overlap": 0.5577745069178688
@@ -14,6 +15,8 @@
     "it_vacancies_not_warned": 0.95,
     "not_job_posts_caught": 0.739,
     "job_seekers_caught": 0.758,
+    "real_vacancies_not_refused": 0.999,
+    "job_seekers_refused": 0.746,
     "ads_meetups_caught": 0.491,
     "non_it_vacancies_flagged": 0.782
   },
@@ -27,7 +30,7 @@
     },
     {
       "text": "hello i am looking for the job as a Python developer, I know Django and SQL very well",
-      "verdict": "rejected",
+      "verdict": "warned",
       "vacancy": 0.277,
       "it": 0.885,
       "overlap": 0.944
@@ -55,7 +58,7 @@
     },
     {
       "text": "Our IT academy starts a new Python course next month, sign up now and get 20% discount for students",
-      "verdict": "rejected",
+      "verdict": "warned",
       "vacancy": 0.35,
       "it": 0.788,
       "overlap": 0.947

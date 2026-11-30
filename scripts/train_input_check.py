@@ -26,6 +26,8 @@ from jobtracker.models import clean_texts
 
 CV = TimeSeriesSplit(n_splits=5)
 KEEP = 0.99            # share of real vacancies that must pass the vacancy and overlap checks
+KEEP_REJECT = 0.999    # refuse only below this: 99.9% of real vacancies score higher (between
+                       # the two cut-offs the estimate is shown with a warning)
 KEEP_IT = 0.95         # IT check only WARNS (the estimate is still shown), so it may be stricter:
                        # 95% of IT jobs see no warning, 78% of non-IT jobs get one (CV, 2026-11-30)
 
@@ -87,6 +89,8 @@ def main():
     p_job = out_of_fold_proba(text_model(), df["text"], df["is_job_post"])
     ok = p_job.notna()
     cut_job = float(np.percentile(p_job[ok & (df["is_job_post"] == 1)], 100 * (1 - KEEP)))
+    cut_reject = float(np.percentile(p_job[ok & (df["is_job_post"] == 1)], 100 * (1 - KEEP_REJECT)))
+    seekers_refused = (p_job[ok & (df["kind"] == "seeker")] < cut_reject).mean()
     caught_job = (p_job[ok & (df["is_job_post"] == 0)] < cut_job).mean()
     caught_seekers = (p_job[ok & (df["kind"] == "seeker")] < cut_job).mean()
     caught_other = (p_job[ok & (df["is_job_post"] == 0) & (df["kind"] == "post")] < cut_job).mean()
@@ -109,6 +113,8 @@ def main():
 
     print(f"vacancy check : cut-off {cut_job:.3f}, real vacancies passing {KEEP:.0%}, "
           f"caught: job seekers {caught_seekers:.0%}, ads/meetups {caught_other:.0%}")
+    print(f"  refuse below {cut_reject:.3f} ({KEEP_REJECT:.1%} of real vacancies above it): "
+          f"job seekers refused {seekers_refused:.0%}; between the cut-offs: warning only")
     print(f"IT check      : cut-off {cut_it:.3f}, IT vacancies passing {KEEP_IT:.0%}, "
           f"non-IT vacancies flagged {caught_it:.0%}")
     print(f"word overlap  : cut-off {cut_overlap:.2f} (99% of real vacancies have more)")
@@ -118,7 +124,8 @@ def main():
         vacancy_model=text_model().fit(df["text"], df["is_job_post"]),
         it_model=text_model().fit(jobs["text"], jobs["is_it_job"]),
         vocabulary=vocabulary(jobs["text"]),
-        cutoffs={"vacancy": cut_job, "it": cut_it, "overlap": cut_overlap},
+        cutoffs={"vacancy_reject": cut_reject, "vacancy": cut_job, "it": cut_it,
+                 "overlap": cut_overlap},
         version=tashkent_now(),
     )
     probe_results = []
@@ -138,6 +145,8 @@ def main():
         "cv": {"real_vacancies_passing": KEEP, "it_vacancies_not_warned": KEEP_IT,
                "not_job_posts_caught": round(float(caught_job), 3),
                "job_seekers_caught": round(float(caught_seekers), 3),
+               "real_vacancies_not_refused": KEEP_REJECT,
+               "job_seekers_refused": round(float(seekers_refused), 3),
                "ads_meetups_caught": round(float(caught_other), 3),
                "non_it_vacancies_flagged": round(float(caught_it), 3)},
         "probes": probe_results,

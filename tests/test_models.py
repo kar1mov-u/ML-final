@@ -33,9 +33,13 @@ def test_input_checks():
     assert check_input("")[0]                                   # empty
     assert check_input(None)[0]                                 # wrong type
     assert check_input("python dev")[0]                         # too short
+    assert "looking for a job" in check_input(
+        "hello i am looking for the job as a Python developer, I know Django and SQL well")[0]
+    assert "looking for a job" in check_input("Ищу работу Python разработчиком, опыт 2 года, Django, PostgreSQL, Docker, Linux")[0]
     assert check_input("a " * 5000)[0]                          # too long
-    assert check_input("Ищем бухгалтера в офис, опыт работы от двух лет, полный день")[1]  # not IT -> warning
-    error, warning = check_input("We need a Python developer with Django and 2 years of experience")
+    assert check_input("Ищем бухгалтера в офис, опыт работы от двух лет, полный день, знание 1С не нужно, ведение отчетности и налогов")[1]  # not IT -> warning
+    error, warning = check_input("We need a Python developer with Django, PostgreSQL and 2 years of "
+                                 "experience, office in Tashkent, full time")
     assert error is None and warning is None
 
 

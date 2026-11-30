@@ -47,6 +47,18 @@ CREATE TABLE IF NOT EXISTS vacancies (
     extracted_at    TEXT NOT NULL
 );
 
+-- Job-SEEKER posts, used ONLY as "not a vacancy" examples for the input check
+-- (jobtracker/input_check.py). Never used for level/salary training. Only the skills,
+-- profession and goal are kept; name, age, phone, Telegram and region are never stored.
+CREATE TABLE IF NOT EXISTS seeker_posts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel       TEXT NOT NULL,
+    msg_id        INTEGER NOT NULL,
+    posted_at     TEXT NOT NULL,             -- ISO time, UTC
+    text          TEXT NOT NULL,             -- skills + profession + goal, PII-scrubbed
+    collected_at  TEXT NOT NULL,
+    UNIQUE (channel, msg_id)
+);
 CREATE TABLE IF NOT EXISTS prediction_log (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     time           TEXT NOT NULL,            -- Tashkent time

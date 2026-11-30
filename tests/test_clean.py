@@ -74,3 +74,15 @@ def test_salary_rules():
     assert to_usd_month(24_000, None, "USD", "year") == 2000
     assert to_usd_month(5, None, "USD") is None             # absurd -> None
     assert to_usd_month(1000, None, None) is None           # unknown currency -> None
+
+
+def test_seeker_posts_keep_no_personal_data():
+    from jobtracker.collect.seekers import seeker_text
+    raw = ("Ish joyi kerak:\n\n👨‍💼 Xodim: Aziz Karimov\n🕑 Yosh: 21\n📚 Texnologiya: Python, Django\n"
+           "🇺🇿 Telegram: @aziz_dev\n📞 Aloqa: +998 90 123 45 67\n🌐 Hudud: Toshkent\n"
+           "💰 Narxi: 500$\n👨🏻‍💻 Kasbi: Backend dasturchi\n🕰 Murojaat qilish vaqti: 9-18\n"
+           "🔎 Maqsad: ish topish, aloqa @aziz_dev\n\n#xodim #python")
+    out = seeker_text(raw)
+    for secret in ["Aziz", "Karimov", "21", "@aziz_dev", "998", "Toshkent", "Ish joyi kerak", "Xodim"]:
+        assert secret not in out, secret
+    assert "Python, Django" in out and "Backend dasturchi" in out

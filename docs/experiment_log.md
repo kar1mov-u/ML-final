@@ -31,6 +31,7 @@ training part only (split by date); the test set is used once, at release.
 | 24 | 2026-11-30 | input check | Learned: LogReg on TF-IDF, vacancy vs not-job posts (ads, meetups), + word overlap | Learn what a vacancy looks like from our labels | At 99% of real vacancies passing: ads/meetups caught 52%, job seekers ~0% (no seeker examples), 4/10 probe texts rejected | No: blind to job seekers |  |
 | 25 | 2026-11-30 | input check | + 2,128 job-seeker posts (skills/profession/goal only) as "not a vacancy" examples | Fix the blind spot with real data | Real vacancies passing 99%; job seekers caught 76%, ads/meetups 49%; 7/10 probes rejected (Russian seeker, "open to work", salary question still pass) | Yes |  |
 | 26 | 2026-11-30 | input check | IT warning cut-off: 99% → 95% of IT jobs see no warning | It only warns, so it can be stricter | Non-IT jobs warned 56% → 78% | Yes |  |
+| 27 | 2026-11-30 | both | Scores per post language for the v1 candidates (CV validation folds, `train.py` now saves `cv_by_language`) | Brief's swap-and-break idea: "a posting in English" | Level F1: uz 0.87, en 0.86, mixed 0.77, ru 0.77. Salary MAE: uz $384, mixed $399, ru $577, en $737; over30 26–29% for all | Analysis only (no model change) |  |
 
 Setup for rows 1–9: 3,401 train vacancies (2,590 with level, 3,157 with salary), 5-fold
 `TimeSeriesSplit`, test = posts from 2026-09-01 (276, untouched). Saved as `model_v0` (rows 4 + 10).

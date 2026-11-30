@@ -21,6 +21,9 @@ log(salary), MAE 524 USD, 27% overestimated by >30%** (experiment log rows 14 an
 Honest view of the level score: 0.86 when the post names the level, 0.57 when it only gives years,
 **0.55 when it states neither** (the real guessing case; the keyword rule gets 0.18 there).
 Salary range shown to users: half of real salaries fall within x0.74 – x1.5 of the estimate.
+By language (CV): level F1 uz 0.87 · en 0.86 · ru 0.77; salary MAE uz $384 · ru $577 · en $737. English
+posts have the largest dollar error because they pay the most and vary the most (median $1,280,
+often remote / foreign); the share over-estimated by >30% is about the same (26–29%) in every language.
 Live now: `model_v0` (the two smart baselines). Live metric: _after release_.
 
 ## Architecture

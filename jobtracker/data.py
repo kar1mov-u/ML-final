@@ -18,7 +18,7 @@ def load_vacancies(conn) -> pd.DataFrame:
     """All extracted IT job posts, oldest first, with a `split` column (train / test)."""
     df = pd.read_sql(
         """SELECT r.id, r.channel, r.posted_at, r.text,
-                  v.title, v.level, v.salary_usd, v.skills
+                  v.title, v.level, v.salary_usd, v.skills, v.language
            FROM raw_posts r
            JOIN vacancies v ON v.raw_id = r.id
            WHERE v.is_job_post = 1 AND v.is_it_job = 1

@@ -140,6 +140,12 @@ keeps the weights small. Learning log(salary) handles skewed salaries and cuts o
 **Why trust Gemini's labels?** We store the full LLM answer, the model name and the prompt version
 for every post, and we check 100 posts by hand. Disagreements go into error analysis as "wrong label".
 
+**Does it work for English / Uzbek / Russian posts?** Yes, all three are in the data (ru 47%, uz 31%,
+en 17%, mixed 5%). Per language (CV): level F1 uz 0.87, en 0.86, ru 0.77; salary MAE uz $384, ru $577,
+en $737. English has the biggest dollar error because English posts pay the most and vary the most
+(median $1,280, often remote for foreign companies); relative over-estimation is the same (26–29%).
+Russian level is hardest: Russian posts more often give neither a level word nor years.
+
 **Limitations:** Telegram + hh is not the whole market; posted salary ≠ paid salary; 811 train posts
 have no level label at all (left out); fixed exchange rates; hh posts are almost all in the test period,
 so they only help training after release.

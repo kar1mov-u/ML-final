@@ -37,6 +37,7 @@ training part only (split by date); the test set is used once, at release.
 | 30 | 2026-11-30 | level | + extra level words (amaliyot, shogird, младший; старший/ведущий + role) | More words for junior/senior | 0.817 / 0.821 (worse) | No: these words also appear in other meanings |  |
 | 31 | 2026-11-30 | level | + number of known skills in the post | Senior posts may list more skills | +0.005 (within fold noise) | No: skill names are already in the TF-IDF words |  |
 | 32 | 2026-11-30 | salary | Ridge on log(salary) with the better hints | Same reading helps salary? | MAE 524 → 522, over30 27% | Yes (tiny gain): `linear_ridge_hints2_log` |  |
+| 33 | 2026-11-30 | level | Do we need a model at all? (a) the label rule with the better reading, no learning; (b) LogReg on the 7 hints only, no words | The level label comes from level words + years, so the hints may be enough | (a) rule 0.762 (neither group 0.47); (b) **hints-only 0.834** (neither 0.72) vs words + hints 0.837 | Finding: the words add only +0.003. A model is needed (it beats the rule by 0.07, mostly by weighing conflicting clues and guessing better when there is no clue), but a 7-input model is almost as good as the full one |  |
 
 Setup for rows 1–9: 3,401 train vacancies (2,590 with level, 3,157 with salary), 5-fold
 `TimeSeriesSplit`, test = posts from 2026-09-01 (276, untouched). Saved as `model_v0` (rows 4 + 10).

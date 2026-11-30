@@ -208,6 +208,8 @@ def level_candidates():
         "naive_bayes_hints": make(MultinomialNB(alpha=0.5), tfidf_and_hints()),
         "logistic_regression_hints": make(logreg(), tfidf_and_hints()),
         "logistic_regression_hints2": make(logreg(), tfidf_and_hints(LevelHints2())),
+        # only the 7 hints, no words: 7 weights per level, fully explainable (log row 33)
+        "logistic_regression_hints_only": make(logreg(), LevelHints2()),
     }
 
 

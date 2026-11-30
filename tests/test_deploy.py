@@ -35,3 +35,22 @@ def test_sync_copies_new_models_and_newer_live(tmp_path, monkeypatch):
     (volume / "LIVE").write_text("v2\n")                           # promoted on the server
     registry.sync_from_repo()
     assert (volume / "LIVE").read_text().strip() == "v2"           # stays
+
+
+def test_week_is_claimed_before_the_job_runs(tmp_path, monkeypatch):
+    """If the job crashes (e.g. out of memory), the week must already be marked as done,
+    so a restart does not start it again (that caused a crash loop on 2026-11-30)."""
+    from jobtracker import scheduler
+    marker = tmp_path / "weekly_last_run.txt"
+    monkeypatch.setattr(scheduler, "MARKER", marker)
+
+    class Crash:
+        returncode = -9                                       # killed, like an out-of-memory kill
+
+    def fake_run(*args, **kwargs):
+        assert marker.read_text() == "2026-W49"               # claimed BEFORE the job starts
+        return Crash()
+
+    monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
+    scheduler.run_weekly_job("2026-W49")
+    assert not due(datetime(2026, 11, 30, 7, 0, tzinfo=TASHKENT), marker.read_text())[0]

@@ -144,7 +144,8 @@ for every post, and we check 100 posts by hand. Disagreements go into error anal
 en 17%, mixed 5%). Per language (CV): level F1 uz 0.87, en 0.86, ru 0.77; salary MAE uz $384, ru $577,
 en $737. English has the biggest dollar error because English posts pay the most and vary the most
 (median $1,280, often remote for foreign companies); relative over-estimation is the same (26–29%).
-Russian level is hardest: Russian posts more often give neither a level word nor years.
+Russian level is hardest (0.77). It is not because Russian posts state the level less often (11%
+state neither, the same as Uzbek); the cause is still open, a question for the error analysis.
 
 **Limitations:** Telegram + hh is not the whole market; posted salary ≠ paid salary; 811 train posts
 have no level label at all (left out); fixed exchange rates; hh posts are almost all in the test period,

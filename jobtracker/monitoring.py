@@ -9,7 +9,7 @@ import pandas as pd
 from jobtracker.data import load_vacancies, week_start
 from jobtracker.metrics import evaluate
 from jobtracker.models import level_word, years_required
-from jobtracker.predict import IT_HINTS, LOGGED_CHARS
+from jobtracker.predict import LOGGED_CHARS, input_check
 
 
 def usage(conn, days=30):
@@ -19,7 +19,10 @@ def usage(conn, days=30):
     per_day = log["time"].str[:10].value_counts().sort_index().tail(days)   # Tashkent days
     texts = log["input"]
     odd = {
-        "does not look like an IT job": int((~texts.str.contains(IT_HINTS)).sum()),
+        "does not look like an IT job (learned check)": int(sum(
+            input_check().scores(t)["it"] < input_check().cutoffs["it"] for t in texts)),
+        "not like the vacancies we trained on (word overlap)": int(sum(
+            input_check().scores(t)["overlap"] < input_check().cutoffs["overlap"] for t in texts)),
         "no level word and no years": int(sum(level_word(t.lower()) is None and
                                               years_required(t) is None for t in texts)),
         f"very long (cut to {LOGGED_CHARS} chars in the log)": int((texts.str.len() >= LOGGED_CHARS).sum()),

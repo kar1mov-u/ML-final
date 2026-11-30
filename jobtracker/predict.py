@@ -5,7 +5,10 @@ No LLM here: the saved scikit-learn pipelines read the raw text directly.
 import json
 import re
 
+import joblib
+
 from jobtracker.clean import scrub_pii
+from jobtracker.config import REPO_MODELS_DIR
 from jobtracker.data import LEVELS
 from jobtracker.db import tashkent_now
 from jobtracker.models import clean_texts, level_word, years_required
@@ -17,26 +20,21 @@ MAX_CHARS = 6000
 LOGGED_CHARS = 500         # the log keeps only the start of the input
 
 # Words that show the text is about an IT job. Used only for a friendly warning.
-# A person looking for work, not an employer's vacancy (the model only learned vacancies).
-# First-person phrases only: real vacancies often say "for those looking for work".
-JOB_SEEKER = re.compile(
-    r"\bi(?: am|'m) (?:looking|searching) for (?:a |an |the )?(?:job|work|position)|"
-    r"\blooking for (?:a |the )?job as\b|\bhire me\b|"
-    r"ищу работу|ищу вакансию|"
-    r"ish qidiryapman|ish izlayapman|ish joyi kerak",
-    re.IGNORECASE,
-)
+_input_check = None
 
-IT_HINTS = re.compile(
-    r"develop|разработ|dasturch|programm|программ|engineer|инженер|python|java|php|react|"
-    r"frontend|backend|devops|\bqa\b|test|data|sql|android|ios|designer|дизайн|analyst|аналит|"
-    r"1c|admin|админ|\bit\b|software|web|mobile",
-    re.IGNORECASE,
-)
+
+def input_check():
+    """The learned input check (jobtracker/input_check.py), loaded once."""
+    global _input_check
+    if _input_check is None:
+        _input_check = joblib.load(REPO_MODELS_DIR / "input_check.joblib")
+    return _input_check
 
 
 def check_input(text):
-    """Return (error, warning). error = cannot predict; warning = predict but tell the user."""
+    """Return (error, warning). error = cannot predict; warning = predict but tell the user.
+    Simple checks first (type, empty, length), then the learned check: is it a vacancy, is it
+    an IT vacancy, is it like the posts we trained on (scripts/train_input_check.py)."""
     if not isinstance(text, str):
         return "Please send the vacancy as text.", None
     text = text.strip()
@@ -44,17 +42,11 @@ def check_input(text):
         return "The text is empty. Paste a job vacancy.", None
     if len(text) > MAX_CHARS:
         return f"The text is too long (max {MAX_CHARS} characters). Paste one vacancy.", None
-    if JOB_SEEKER.search(text):
-        return ("This looks like a message from someone looking for a job. The estimator reads "
-                "vacancies posted by employers: paste a job post with the role, requirements and "
-                "experience.", None)
     if len(re.findall(r"\w+", text)) < MIN_WORDS:
         return (f"The text is too short (at least {MIN_WORDS} words). Paste the full vacancy "
                 "with role, requirements and experience.", None)
-    if not IT_HINTS.search(text):
-        return None, ("This does not look like an IT vacancy. The model was trained on IT jobs, "
-                      "so the estimate may be far off.")
-    return None, None
+    error, warning, _ = input_check().check(text)
+    return error, warning
 
 
 def reasons(text):

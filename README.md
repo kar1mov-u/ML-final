@@ -33,7 +33,7 @@ Telegram channels (public pages) ─► collect (PII scrubbed) ─► raw_posts 
 ## Data
 Public Telegram IT job channels (`jobtracker/config.py`): 6,388 posts (2019 – Nov 2026), 5,122 after removing
 reposts, 3,677 IT vacancies. Exploration: `notebooks/eda.ipynb`. Phone numbers, e-mails, @usernames, links and
-contact-person names are removed before anything is stored; job-seeker posts are never stored.
+contact-person names are removed before anything is stored. Job-seeker posts are never used as vacancies. Since 2026-11-30 we keep, from UstozShogird seeker posts, only the skills, profession and goal (no name, age, phone, Telegram or region) in a separate table `seeker_posts`, used only to teach the input check what is *not* a vacancy.
 An LLM turns each post into structured fields (`jobtracker/extract/schema.py`); it is used for data
 cleaning only, never for the predictions the app serves.
 

@@ -27,6 +27,10 @@ training part only (split by date); the test set is used once, at release.
 | 20 | 2026-11-30 | level | LogReg + hints + separate TF-IDF of the title lines (first 3 lines), C=1 | Title says the role and often the level | macro F1 0.829 (was 0.826) | No: gain within fold noise, adds a feature block |  |
 | 21 | 2026-11-30 | level | Same, C = 0.3 / 3 (less / more freedom) | Tune regularisation on CV | C=0.3: 0.822, C=3: 0.831 | No: +0.005 is within noise; keep C=1 (simpler) |  |
 | 22 | 2026-11-30 | salary | Ridge + hints on log(salary), alpha 0.3 / 1 / 3, with and without title TF-IDF | Tune regularisation; title = role | MAE 525–539; best stays alpha=1 without title (524, over30 27%) | No change: text features have reached their limit |  |
+| 23 | 2026-11-30 | input check | Hand-written word lists (job-seeker phrases, IT words) | Quick fix after a job-seeker message got a prediction | Missed typos ("lokking"); not measurable | No: replaced by row 24 |  |
+| 24 | 2026-11-30 | input check | Learned: LogReg on TF-IDF, vacancy vs not-job posts (ads, meetups), + word overlap | Learn what a vacancy looks like from our labels | At 99% of real vacancies passing: ads/meetups caught 52%, job seekers ~0% (no seeker examples), 4/10 probe texts rejected | No: blind to job seekers |  |
+| 25 | 2026-11-30 | input check | + 2,128 job-seeker posts (skills/profession/goal only) as "not a vacancy" examples | Fix the blind spot with real data | Real vacancies passing 99%; job seekers caught 76%, ads/meetups 49%; 7/10 probes rejected (Russian seeker, "open to work", salary question still pass) | Yes |  |
+| 26 | 2026-11-30 | input check | IT warning cut-off: 99% → 95% of IT jobs see no warning | It only warns, so it can be stricter | Non-IT jobs warned 56% → 78% | Yes |  |
 
 Setup for rows 1–9: 3,401 train vacancies (2,590 with level, 3,157 with salary), 5-fold
 `TimeSeriesSplit`, test = posts from 2026-09-01 (276, untouched). Saved as `model_v0` (rows 4 + 10).

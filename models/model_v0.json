@@ -52,5 +52,9 @@
     }
   },
   "salary_cv_mae": 699.1972,
-  "test": null
+  "test": null,
+  "salary_range_ratio": [
+    0.64,
+    1.75
+  ]
 }

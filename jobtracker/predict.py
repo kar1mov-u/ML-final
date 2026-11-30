@@ -8,6 +8,7 @@ import re
 from jobtracker.clean import scrub_pii
 from jobtracker.data import LEVELS
 from jobtracker.db import tashkent_now
+from jobtracker.models import clean_texts, level_word, years_required
 from jobtracker.registry import live_version, load
 from jobtracker.salary import MAX_USD, MIN_USD
 
@@ -42,6 +43,20 @@ def check_input(text):
     return None, None
 
 
+def reasons(text):
+    """The clues for the level, in plain words for the user (the same clues the model's
+    "level hints" read). When the post states neither, say the level is a guess."""
+    clean = clean_texts([text])[0]
+    word, years = level_word(clean), years_required(clean)
+    found = []
+    if word:
+        found.append(f"the post names the level ({word})")
+    if years is not None:
+        found.append(f"it asks for {years:g}+ years of experience")
+    return found or ["no level or years of experience are stated, so the level is a guess "
+                     "from the rest of the text (less reliable)"]
+
+
 class Predictor:
     """One model version, loaded once."""
 
@@ -55,13 +70,18 @@ class Predictor:
         if hasattr(self.level_model, "predict_proba"):
             confidence = round(float(self.level_model.predict_proba([text])[0].max()), 2)
         salary = float(self.salary_model.predict([text])[0])
-        margin = self.meta["salary_cv_mae"]                  # typical error from CV
+        if "salary_range_ratio" in self.meta:                # half of real salaries fall in here
+            low_ratio, high_ratio = self.meta["salary_range_ratio"]
+            low, high = salary * low_ratio, salary * high_ratio
+        else:                                                # older models: +- the CV error
+            low, high = salary - self.meta["salary_cv_mae"], salary + self.meta["salary_cv_mae"]
         return {
             "level": str(self.level_model.predict([text])[0]),
+            "reasons": reasons(text),
             "confidence": confidence,
             "salary_usd": round(salary, -1),
-            "salary_low": max(MIN_USD, round(salary - margin, -1)),
-            "salary_high": round(salary + margin, -1),
+            "salary_low": max(MIN_USD, round(low, -1)),
+            "salary_high": round(high, -1),
             "model_version": self.version,
         }
 

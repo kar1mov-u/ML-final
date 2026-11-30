@@ -59,3 +59,10 @@ def test_feedback_checks():
     assert check_feedback("boss", "")[0]                        # unknown level
     assert check_feedback("", "5")[0]                           # absurd salary
     assert check_feedback("", "abc")[0]                         # not a number
+
+
+def test_reasons_explain_the_level():
+    from jobtracker.predict import reasons
+    assert reasons("Senior Java developer, 5 years of experience") == [
+        "the post names the level (senior)", "it asks for 5+ years of experience"]
+    assert "guess" in reasons("Frontend developer kerak, React, JavaScript")[0]

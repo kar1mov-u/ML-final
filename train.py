@@ -16,14 +16,17 @@ The test rows are never touched unless --final is given, and --final works only 
 """
 import argparse
 
+import numpy as np
+from sklearn.base import clone
 from sklearn.model_selection import TimeSeriesSplit, cross_validate
 
 from jobtracker import registry
 from jobtracker.config import PROMPT_VERSION, TEST_START
 from jobtracker.data import level_rows, load_vacancies, salary_rows
 from jobtracker.db import connect, tashkent_now
-from jobtracker.metrics import LEVEL_SCORING, SALARY_SCORING, evaluate
-from jobtracker.models import level_candidates, salary_candidates
+from jobtracker.metrics import LEVEL_SCORING, SALARY_SCORING, evaluate, macro_f1
+from jobtracker.models import (clean_texts, level_candidates, level_word, salary_candidates,
+                               years_required)
 
 CV = TimeSeriesSplit(n_splits=5)   # each fold: train on older posts, validate on the next ones
 
@@ -35,6 +38,42 @@ def cross_validate_all(candidates, X, y, scoring):
         cv = cross_validate(pipe, X, y, cv=CV, scoring=scoring)
         results[name] = {m: round(float(cv[f"test_{m}"].mean()), 4) for m in scoring}
     return results
+
+
+def salary_spread(pipe, X, y):
+    """How real salaries spread around the prediction, measured on the CV validation folds:
+    the 25th and 75th percentile of real / predicted. The app shows prediction x these two
+    numbers as "half of similar jobs pay between ... and ...". Ratios, not +-, because salary
+    errors are lopsided: a job is far more likely to pay 1.7x the estimate than 0.3x."""
+    ratios = []
+    for fit_idx, val_idx in CV.split(X):
+        model = clone(pipe).fit(X.iloc[fit_idx], y.iloc[fit_idx])
+        ratios.extend(y.iloc[val_idx].to_numpy() / model.predict(X.iloc[val_idx]))
+    low, high = np.percentile(ratios, [25, 75])
+    return [round(float(low), 3), round(float(high), 3)]
+
+
+def level_by_clue(pipe, X, y):
+    """Macro F1 on the CV validation folds, split by what the post says about the level:
+    names it ("Senior ..."), only gives years ("3+ years"), or neither. The label rule is
+    "level word, else years", so the first two groups are mostly reading; "neither" is the
+    real prediction task. Reported separately so a high total score cannot hide that."""
+    groups = np.array([clue_group(t) for t in clean_texts(X)])
+    true, pred, group = [], [], []
+    for fit_idx, val_idx in CV.split(X):
+        model = clone(pipe).fit(X.iloc[fit_idx], y.iloc[fit_idx])
+        true.extend(y.iloc[val_idx]); pred.extend(model.predict(X.iloc[val_idx]))
+        group.extend(groups[val_idx])
+    true, pred, group = np.array(true), np.array(pred), np.array(group)
+    return {g: {"posts": int((group == g).sum()),
+                "macro_f1": round(macro_f1(true[group == g], pred[group == g]), 4)}
+            for g in ["level word", "years only", "neither"] if (group == g).any()}
+
+
+def clue_group(text):
+    if level_word(text):
+        return "level word"
+    return "years only" if years_required(text) is not None else "neither"
 
 
 def print_table(title, results):
@@ -82,6 +121,9 @@ def main(argv=None):
     level_model = level_candidates()[level_name].fit(lv["text"], lv["level"])
     salary_model = salary_candidates()[salary_name].fit(sal["text"], sal["salary_usd"])
     print(f"\nsaving {version}: level = {level_name}, salary = {salary_name}")
+    by_clue = level_by_clue(level_candidates()[level_name], lv["text"], lv["level"])
+    print("level macro F1 by what the post states (CV):",
+          ", ".join(f"{g}: {v['macro_f1']} ({v['posts']} posts)" for g, v in by_clue.items()))
 
     # 4. (release only) the one and only test evaluation
     test_scores = evaluate(level_model, salary_model, test) if args.final else None
@@ -100,7 +142,11 @@ def main(argv=None):
             "extraction_prompt": PROMPT_VERSION,
         },
         "cv": {"level": level_cv, "salary": salary_cv},
-        "salary_cv_mae": salary_cv[salary_name]["mae"],     # the app shows "salary ± this"
+        "level_cv_by_clue": by_clue,          # honest view: "neither" = real prediction
+        "salary_cv_mae": salary_cv[salary_name]["mae"],
+        # the app's range: prediction x [low, high] holds half of real salaries (CV)
+        "salary_range_ratio": salary_spread(salary_candidates()[salary_name],
+                                            sal["text"], sal["salary_usd"]),
         "test": test_scores,
     })
     print(f"wrote models/model_{version}.joblib and .json")

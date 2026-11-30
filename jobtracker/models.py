@@ -122,6 +122,71 @@ class LevelHints2(BaseEstimator, TransformerMixin):
         return np.array(rows, dtype=float)
 
 
+# --- honest level: stated in the post, or guessed from the job content (log rows 34-35) ------
+# The level label is made from level words and years of experience. A model that sees them mostly
+# READS the answer. So the level is reported in two clearly separate ways:
+#   stated  : the post names a level or asks for N years -> the label rule, no model
+#   guessed : otherwise a model that never saw level words or years guesses from the job content
+#             (duties, stack, "архитектура", "менторство" ...). Honest score: macro F1 ~0.45-0.54.
+
+LEVEL_ORDER = ["junior", "middle", "senior"]
+_ANY_LEVEL_WORD = re.compile("|".join(LEVEL_WORDS2.values()) + r"|старш\w*|ведущ\w*|младш\w*|"
+                             r"тимлид|руководител\w*|amaliyot\w*|стаж\w*|intern\w*", re.IGNORECASE)
+
+
+def stated_level(text):
+    """(level, how) if the post states it, else (None, None). Several levels named
+    ("Middle/Senior") -> the lowest one, because the post accepts it."""
+    named = [lvl for lvl in LEVEL_ORDER if re.search(LEVEL_WORDS2[lvl], text)]
+    if named:
+        return named[0], "named"
+    years = read_years(text)
+    if years is not None:
+        return level_from_years(years), "years"
+    return None, None
+
+
+def mask_level_clues(texts):
+    """Cleaned texts with level words, experience phrases and numbers removed, so the content
+    model cannot read the answer."""
+    out = []
+    for text in clean_texts(texts):
+        for pattern in (_ANY_LEVEL_WORD, YEARS2, NO_EXPERIENCE, ONE_YEAR):
+            text = pattern.sub(" ", text)
+        text = re.sub(r"\d+(?:[.,]\d)?\s*\+?", " ", text)
+        text = re.sub(r"опыт\w*|experience|tajriba\w*|стаж\w*", " ", text, flags=re.IGNORECASE)
+        out.append(text)
+    return out
+
+
+def content_level_model():
+    """Level from the job content only: masked text -> TF-IDF -> logistic regression."""
+    return Pipeline([("mask", FunctionTransformer(mask_level_clues)), ("tfidf", tfidf()),
+                     ("model", LogisticRegression(max_iter=3000, class_weight="balanced"))])
+
+
+class StatedOrGuessedLevel(BaseEstimator, ClassifierMixin):
+    """The released level component: the stated level when the post states one, otherwise the
+    content model's guess. explain() tells the app which of the two it was."""
+
+    def fit(self, X, y):
+        self.content_ = content_level_model().fit(X, y)
+        self.classes_ = self.content_.classes_
+        return self
+
+    def explain(self, text):
+        """(level, source, confidence): source "named" / "years" / "guess"; confidence only
+        for guesses (the model's probability), None when the post states the level."""
+        level, how = stated_level(clean_texts([text])[0])
+        if level:
+            return level, how, None
+        proba = self.content_.predict_proba([text])[0]
+        return str(self.classes_[proba.argmax()]), "guess", round(float(proba.max()), 2)
+
+    def predict(self, X):
+        return np.array([self.explain(t)[0] for t in X])
+
+
 # --- smart baselines: simple rules, written as estimators so they fit in a Pipeline ----------
 
 class KeywordLevelRule(BaseEstimator, ClassifierMixin):
@@ -210,6 +275,9 @@ def level_candidates():
         "logistic_regression_hints2": make(logreg(), tfidf_and_hints(LevelHints2())),
         # only the 7 hints, no words: 7 weights per level, fully explainable (log row 33)
         "logistic_regression_hints_only": make(logreg(), LevelHints2()),
+        # honest pair (log rows 34-35): content only, and stated-or-guessed (what the app shows)
+        "content_only": content_level_model(),
+        "stated_or_guessed": StatedOrGuessedLevel(),
     }
 
 

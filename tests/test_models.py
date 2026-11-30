@@ -74,11 +74,15 @@ def test_feedback_checks():
     assert check_feedback("", "abc")[0]                         # not a number
 
 
-def test_reasons_explain_the_level():
-    from jobtracker.predict import reasons
-    assert reasons("Senior Java developer, 5 years of experience") == [
-        "the post names the level (senior)", "it asks for 5+ years of experience"]
-    assert "guess" in reasons("Frontend developer kerak, React, JavaScript")[0]
+def test_level_is_stated_or_honestly_guessed():
+    from jobtracker.models import StatedOrGuessedLevel
+    from jobtracker.predict import explain_level
+    model = StatedOrGuessedLevel().fit(TEXTS, LEVELS)
+    assert explain_level(model, "Senior Java developer, Spring")[:2] == ("senior", "named")
+    level, source, reason, _ = explain_level(model, "Java developer, опыт от 2-х лет, Spring")
+    assert (level, source) == ("middle", "years") and "2+ years" in reason
+    level, source, reason, confidence = explain_level(model, "Java developer, Spring, PostgreSQL")
+    assert source == "guess" and "rough guess" in reason and 0 < confidence <= 1
 
 
 def test_read_years_reads_more_ways_of_writing_experience():

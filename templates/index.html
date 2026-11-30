@@ -19,6 +19,8 @@
     .warning { background: #fff8c5; padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; }
     .label { color: #57606a; font-size: .9rem; }
     .big { font-size: 1.5rem; font-weight: 600; text-transform: capitalize; }
+    .tag { font-size: .8rem; font-weight: 500; text-transform: none; padding: 2px 8px; border-radius: 10px; background: #dafbe1; color: #116329; vertical-align: middle; }
+    .tag.guess { background: #fff8c5; color: #7d4e00; }
     .why { margin: 4px 0 14px; padding-left: 18px; color: #57606a; font-size: .9rem; }
     .feedback { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d0d7de; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .feedback div { width: 100%; }
@@ -52,8 +54,12 @@
         {% if result.warning %}<div class="warning">{{ result.warning }}</div>{% endif %}
 
         <div class="label">Level</div>
-        <div class="big">{{ result.level }}{% if result.confidence %} <small style="font-weight:400">({{ (result.confidence * 100) | round | int }}% sure)</small>{% endif %}</div>
-        <ul class="why">{% for r in result.reasons %}<li>Because {{ r }}</li>{% endfor %}</ul>
+        {% if result.level_source == "guess" %}
+          <div class="big">Probably {{ result.level }} <span class="tag guess">rough guess</span></div>
+        {% else %}
+          <div class="big">{{ result.level }} <span class="tag">stated in the post</span></div>
+        {% endif %}
+        <ul class="why">{% for r in result.reasons %}<li>{{ r[0] | upper }}{{ r[1:] }}.</li>{% endfor %}</ul>
 
         <div class="label">Salary (USD per month)</div>
         <div class="big">about ${{ "{:,}".format(result.salary_usd | int) }}</div>

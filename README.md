@@ -20,6 +20,9 @@ Cross-validation on the training part (5 time-ordered folds; test set untouched 
 
 Best so far (CV): **logistic regression + level hints, macro F1 0.825** and **Ridge + level hints on
 log(salary), MAE 524 USD, 27% overestimated by >30%** (experiment log rows 14 and 18).
+**Important:** the level label is made from level words and years in the post, so most of the level
+score is reading. With those clues hidden, job content alone gives macro F1 **0.45** (dummy 0.24). The app
+shows "stated in the post" or "rough guess" (log rows 34–35).
 Honest view of the level score: 0.86 when the post names the level, 0.57 when it only gives years,
 **0.70 when the first hints found neither** (was 0.55; reading "от 2-х лет" / "опыт не требуется" fixed most).
 Salary range shown to users: half of real salaries fall within x0.74 – x1.5 of the estimate.

@@ -26,7 +26,7 @@ which anyone can open without logging in. We have also applied for an hh API tok
 
 ## Cleaning and labels
 1. **Privacy first:** phone numbers, e-mails, @usernames, links and contact-person names are removed
-   *before* storage. Job-seeker posts are never used as vacancies. Since 2026-11-30 we keep, from UstozShogird seeker posts, only the skills, profession and goal (no name, age, phone, Telegram or region) in a separate table `seeker_posts`, used only to teach the input check what is *not* a vacancy.
+   *before* storage. Job-seeker posts are never used as vacancies. (A table `seeker_posts` with skills/profession/goal only, no personal data, was collected on 2026-11-30 for an input-check experiment that was later removed; it is not used by any model.)
 2. **Duplicates:** reposts are grouped (same text hash, or TF-IDF cosine ≥ 0.90). A group always
    stays on one side of the train/test split.
 3. **Structured fields:** an LLM (Google Gemini 3.5 Flash-Lite, free tier, structured JSON output) reads each post and returns

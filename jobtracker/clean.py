@@ -5,9 +5,16 @@
 2. normalize(text)     -> lower-case, collapse spaces; used for duplicate detection.
 3. strip_salary(text)  -> applied to the MODEL INPUT at training AND serving time, so the salary
                           model cannot read the answer from the text (leakage guard).
+4. assign_dup_groups() -> reposts get one group id, so copies never sit on both sides of the split.
+5. to_usd_month()      -> the one rule that turns a posted salary into USD per month (the label).
 """
+import gc
 import hashlib
 import re
+from typing import Optional
+
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 # --- 1. personal data --------------------------------------------------------
 
@@ -78,3 +85,108 @@ def strip_salary(text: str) -> str:
     text = _BIG_NUM.sub(" ", text)
     text = _CURRENCY_RE.sub(" ", text)
     return re.sub(r"[ \t]+", " ", text).strip()
+
+
+# --- 4. duplicate groups ------------------------------------------------------------------
+# Duplicate detection. The same vacancy is often reposted (same channel weeks later,
+# or another channel). Copies must stay on the same side of the train/test split, and we
+# must not pay the LLM twice for them.
+#
+# Every post gets dup_group = id of the first (oldest) post of its group:
+# 1. exact duplicates   -> same normalised-text hash
+# 2. near duplicates    -> TF-IDF cosine similarity >= THRESHOLD with an earlier post
+
+THRESHOLD = 0.90
+CHUNK = 200          # posts compared per step (keeps memory low on the server)
+
+
+def assign_dup_groups(conn, threshold: float = THRESHOLD) -> pd.Series:
+    """Recompute dup_group for all posts (cheap at our scale: a few thousand rows)."""
+    df = pd.read_sql("SELECT id, text, text_hash, posted_at FROM raw_posts ORDER BY posted_at, id", conn)
+    if df.empty:
+        return pd.Series(dtype=int)
+
+    group = {}
+    # 1. exact: the earliest post with the same hash is the group leader
+    first_by_hash = df.groupby("text_hash")["id"].transform("first")
+    df["group"] = first_by_hash
+
+    # 2. near duplicates among the remaining leaders
+    leaders = df[df["id"] == df["group"]].reset_index(drop=True)
+    if len(leaders) > 1:
+        # fit_transform without keeping the vectorizer: its word table (~400k word pairs,
+        # ~250 MB) is freed right away; only the sparse matrix X is needed
+        X = TfidfVectorizer(preprocessor=normalize, ngram_range=(1, 2),
+                            min_df=1).fit_transform(leaders["text"])
+        gc.collect()
+        # TF-IDF rows have length 1, so cosine similarity = plain dot product X @ X.T.
+        # Done CHUNK rows at a time: the full post x post matrix would need ~1 GB of RAM.
+        XT = X.T.tocsc()
+        leader_of = {}
+        for start in range(0, len(leaders), CHUNK):
+            block = (X[start:start + CHUNK] @ XT).tocsr()
+            for k in range(block.shape[0]):
+                i = start + k
+                row = block.getrow(k)
+                # earlier leaders (lower index = earlier, rows are sorted by time) that are similar
+                earlier = [j for j, s in zip(row.indices, row.data) if j < i and s >= threshold]
+                if earlier:
+                    root = leader_of.get(min(earlier), leaders.at[min(earlier), "id"])
+                    leader_of[i] = root
+        for i, root in leader_of.items():
+            group[leaders.at[i, "id"]] = root
+        df["group"] = df["group"].map(lambda g: group.get(g, g))
+
+    conn.executemany("UPDATE raw_posts SET dup_group = ? WHERE id = ?",
+                     list(zip(df["group"].astype(int), df["id"].astype(int))))
+    conn.commit()
+    return df.set_index("id")["group"]
+
+
+# --- 5. salary -> USD per month -----------------------------------------------------------
+# One documented rule for turning a posted salary into the regression target: USD per month.
+#
+# Rules (write these into the report, section 2 "Data"):
+# - Range "X - Y"       -> midpoint (X + Y) / 2
+# - "from X" (только от) -> X            (the lower bound is the only number we have)
+# - "up to Y"           -> Y
+# - Currency            -> fixed rates below (one rate for the whole project, so labels don't drift)
+# - Period              -> year / 12, hour * 168 (21 working days x 8 h)
+# - Sanity range        -> anything outside 100..20 000 USD/month is treated as an error -> None
+
+# Fixed conversion rates (units of currency per 1 USD). Set once; change only with a new
+# PROMPT/label version and a note in the experiment log.
+RATES_PER_USD = {
+    "USD": 1.0,
+    "UZS": 12_500.0,
+    "RUB": 90.0,
+    "EUR": 0.92,
+}
+HOURS_PER_MONTH = 168
+MIN_USD, MAX_USD = 100, 20_000
+
+
+def to_usd_month(salary_min: Optional[float], salary_max: Optional[float],
+                 currency: Optional[str], period: Optional[str] = "month") -> Optional[float]:
+    """Return monthly salary in USD, or None when the post gives no usable salary."""
+    if salary_min is None and salary_max is None:
+        return None
+    rate = RATES_PER_USD.get((currency or "").upper())
+    if rate is None:
+        return None
+
+    if salary_min is not None and salary_max is not None:
+        value = (salary_min + salary_max) / 2
+    else:
+        value = salary_min if salary_min is not None else salary_max
+
+    value = value / rate
+    period = (period or "month").lower()
+    if period == "year":
+        value /= 12
+    elif period == "hour":
+        value *= HOURS_PER_MONTH
+
+    if not MIN_USD <= value <= MAX_USD:
+        return None
+    return round(value, 2)

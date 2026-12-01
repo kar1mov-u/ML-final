@@ -16,7 +16,6 @@
     .examples button { margin: 4px 4px 0 0; padding: 6px 10px; background: #f6f8fa; color: #1f2328; border: 1px solid #d0d7de; }
     .card { margin-top: 18px; padding: 14px 16px; border-radius: 8px; background: #f6f8fa; }
     .error { background: #ffebe9; color: #82071e; }
-    .warning { background: #fff8c5; padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; }
     .label { color: #57606a; font-size: .9rem; }
     .big { font-size: 1.5rem; font-weight: 600; text-transform: capitalize; }
     .tag { font-size: .8rem; font-weight: 500; text-transform: none; padding: 2px 8px; border-radius: 10px; background: #dafbe1; color: #116329; vertical-align: middle; }
@@ -51,7 +50,6 @@
       <div class="card error">{{ result.error }}</div>
     {% else %}
       <div class="card">
-        {% if result.warning %}<div class="warning">{{ result.warning }}</div>{% endif %}
 
         <div class="label">Level</div>
         {% if result.level_source == "guess" %}
@@ -59,7 +57,7 @@
         {% else %}
           <div class="big">{{ result.level }} <span class="tag">stated in the post</span></div>
         {% endif %}
-        <ul class="why">{% for r in result.reasons %}<li>{{ r[0] | upper }}{{ r[1:] }}.</li>{% endfor %}</ul>
+        <div class="why">{{ result.reason[0] | upper }}{{ result.reason[1:] }}.</div>
 
         <div class="label">Salary (USD per month)</div>
         <div class="big">about ${{ "{:,}".format(result.salary_usd | int) }}</div>

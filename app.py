@@ -17,17 +17,16 @@ import os
 
 from flask import Flask, jsonify, render_template, request
 
-from jobtracker.dashboard import market_stats
+import weekly
 from jobtracker.db import connect
-from jobtracker.monitoring import live_metric, usage
-from jobtracker.predict import Predictor, check_feedback, check_input, log_prediction, save_feedback
-from jobtracker import scheduler
-from jobtracker.registry import live_version, released, sync_from_repo
+from jobtracker.models import live_version, released, sync_from_repo
+from jobtracker.service import (Predictor, check_feedback, check_input, live_metric, log_prediction,
+                                market_stats, save_feedback, usage)
 
 app = Flask(__name__)
 sync_from_repo()                 # Railway: models live on the volume (no-op on a laptop)
 _predictor = Predictor()         # loaded at start-up
-scheduler.start()                # weekly job inside the app, only if WEEKLY_JOB=on (Railway)
+weekly.start_timer()             # weekly job inside the app, only if WEEKLY_JOB=on (Railway)
 
 
 def get_predictor():
@@ -48,14 +47,14 @@ def get_predictor():
 
 def answer(text):
     """Shared by the page and the API: check input, predict, log. Returns a dict."""
-    error, warning = check_input(text)
+    error = check_input(text)
     if error:
         return {"error": error}
     result = get_predictor().predict(text)
     conn = connect()
     prediction_id = log_prediction(conn, text, result)
     conn.close()
-    return {**result, "warning": warning, "id": prediction_id}
+    return {**result, "id": prediction_id}
 
 
 @app.route("/", methods=["GET", "POST"])

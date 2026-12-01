@@ -1,7 +1,7 @@
 """Train a new candidate on new data and promote it ONLY if it beats the live model.
 
     python retrain.py                    # candidate uses the same model types as the live model
-    python retrain.py --level logistic_regression_hints --salary linear_ridge_hints_log
+    python retrain.py --level logistic_regression --salary ridge
 
 The promotion gate
 1. held-out data = the latest week of collected posts (the newest 7 days)
@@ -17,13 +17,11 @@ import json
 
 import pandas as pd
 
-from jobtracker import registry
+from jobtracker import models
 from jobtracker.config import ROOT
-from jobtracker.data import level_rows, load_vacancies, salary_rows
+from jobtracker.data import evaluate, level_rows, load_vacancies, salary_rows
 from jobtracker.db import connect, tashkent_now
-from jobtracker.metrics import evaluate
-from jobtracker.models import level_candidates, salary_candidates
-from jobtracker.predict import Predictor
+from jobtracker.service import Predictor
 
 PROMOTION_LOG = ROOT / "docs" / "promotion_log.md"
 
@@ -51,7 +49,7 @@ def main(argv=None):
     parser.add_argument("--salary", help="salary model for the candidate (default: same as live)")
     args = parser.parse_args(argv)
 
-    if not registry.released():
+    if not models.released():
         # before the release, the newest weeks ARE the frozen test set: do not touch them
         raise SystemExit("Release v1 first (python train.py --version v1 --final). "
                          "Before that, the newest weeks belong to the test set.")
@@ -72,8 +70,8 @@ def main(argv=None):
     print(f"held-out week from {week_start:%Y-%m-%d}: {len(week)} posts; training rows: "
           f"level {len(train_level)}, salary {len(train_salary)} (incl. {len(extra)} user corrections)")
 
-    level_model = level_candidates()[level_name].fit(train_level["text"], train_level["level"])
-    salary_model = salary_candidates()[salary_name].fit(train_salary["text"], train_salary["salary_usd"])
+    level_model = models.level_candidates()[level_name].fit(train_level["text"], train_level["level"])
+    salary_model = models.salary_candidates()[salary_name].fit(train_salary["text"], train_salary["salary_usd"])
 
     # 3. same held-out week for both
     old = evaluate(live.level_model, live.salary_model, week)
@@ -81,9 +79,9 @@ def main(argv=None):
     promoted = beats(new, old)
 
     # 4. save the candidate and the decision either way
-    version = registry.next_version()
+    version = models.next_version()
     created = tashkent_now()
-    registry.save(version, {"level": level_model, "salary": salary_model}, {
+    models.save(version, {"level": level_model, "salary": salary_model}, {
         "created": created,
         "level_model": level_name, "salary_model": salary_name,
         "data": {"train_level_rows": len(train_level), "train_salary_rows": len(train_salary),
@@ -96,7 +94,7 @@ def main(argv=None):
     })
     print(f"live {live.version}: {old}\ncandidate {version}: {new}")
     if promoted:
-        registry.set_live(version)
+        models.set_live(version)
         print(f"PROMOTED: models/LIVE -> {version} (the app switches on its next request).")
     else:
         print(f"NOT promoted: {live.version} stays live.")

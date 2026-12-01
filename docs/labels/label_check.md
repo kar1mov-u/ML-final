@@ -6,7 +6,7 @@ applied the written label rules. Labels: `claude_labels.csv`. This is an **AI-vs
 two models reading the same rules can make the same mistakes, so agreement here is an upper bound.
 A human check (`hand_labels.csv`, 50 posts each) is still the stronger test.
 
-`python -m scripts.label_agreement --file docs/labels/claude_labels.csv`
+Computed in `notebooks/eda.ipynb`, section 8.
 
 | Field | Agreement (100 posts) |
 |---|---|

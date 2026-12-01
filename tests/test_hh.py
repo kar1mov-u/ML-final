@@ -1,7 +1,7 @@
 """hh.uz parser on a small hand-made page (no network). Data check + PII check."""
 import json
 
-from jobtracker.collect.hh_parse import Vacancy, parse_salary_text, parse_vacancy
+from jobtracker.hh import Vacancy, parse_salary_text, parse_vacancy
 
 LD = {
     "@context": "http://schema.org/", "@type": "JobPosting",
@@ -40,7 +40,7 @@ def test_fallback_without_json_ld():
 
 
 def test_stored_text_is_scrubbed(tmp_path):
-    from jobtracker.collect.hh_web import store
+    from jobtracker.hh import store
     from jobtracker.db import connect
     conn = connect(tmp_path / "t.db")
     assert store(conn, 1, parse_vacancy(PAGE)) == "stored"
@@ -68,7 +68,7 @@ def test_salary_text():
 
 
 def test_search_is_the_only_query_url():
-    from jobtracker.collect.hh_web import Client, search_url
+    from jobtracker.hh import Client, search_url
     c = Client()
     c._robots["https://hh.uz"] = __import__("urllib.robotparser").robotparser.RobotFileParser()
     c._robots["https://hh.uz"].parse(["User-agent: *", "Disallow: *?*"])
@@ -80,7 +80,7 @@ def test_search_is_the_only_query_url():
 def test_restricted_vacancy_is_skipped_not_a_block():
     """hh answers 403 for restricted vacancies; that must not stop the crawl."""
     from unittest.mock import MagicMock
-    from jobtracker.collect.hh_web import Blocked, Client
+    from jobtracker.hh import Blocked, Client
     import pytest
     c = Client(delay=0)
     c._allowed = lambda url: True

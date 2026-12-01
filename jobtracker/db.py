@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS vacancies (
     salary_max      REAL,
     currency        TEXT,                    -- USD / UZS / RUB / EUR / null
     salary_period   TEXT,                    -- month / year / hour / null
-    salary_usd      REAL,                    -- normalised target, USD per month (see salary.py)
+    salary_usd      REAL,                    -- normalised target, USD per month (see clean.to_usd_month)
     skills          TEXT,                    -- JSON list
     language        TEXT,                    -- uz / ru / en / mixed
     extracted_json  TEXT NOT NULL,           -- full LLM output, for audits
@@ -47,18 +47,6 @@ CREATE TABLE IF NOT EXISTS vacancies (
     extracted_at    TEXT NOT NULL
 );
 
--- Job-SEEKER posts, used ONLY as "not a vacancy" examples for the input check
--- (jobtracker/input_check.py). Never used for level/salary training. Only the skills,
--- profession and goal are kept; name, age, phone, Telegram and region are never stored.
-CREATE TABLE IF NOT EXISTS seeker_posts (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    channel       TEXT NOT NULL,
-    msg_id        INTEGER NOT NULL,
-    posted_at     TEXT NOT NULL,             -- ISO time, UTC
-    text          TEXT NOT NULL,             -- skills + profession + goal, PII-scrubbed
-    collected_at  TEXT NOT NULL,
-    UNIQUE (channel, msg_id)
-);
 CREATE TABLE IF NOT EXISTS prediction_log (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     time           TEXT NOT NULL,            -- Tashkent time

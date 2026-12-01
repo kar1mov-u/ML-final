@@ -1,0 +1,183 @@
+"""What the web app does, in one place (app.py only maps URLs to these functions).
+
+1. check_input()     simple input checks: wrong type, empty, too long, too short
+2. Predictor         loads model_vN once; predict() -> level (+ why) and salary (+ range)
+3. log_prediction()  one row per request in prediction_log; check/save_feedback() = user labels
+4. market_stats()    numbers for the weekly dashboard (counts and medians, no model)
+5. usage(), live_metric()   numbers for the monitoring page
+No LLM here: the saved scikit-learn pipelines read the raw text directly.
+"""
+import json
+import re
+from collections import Counter
+
+import pandas as pd
+
+from jobtracker.clean import MAX_USD, MIN_USD, scrub_pii
+from jobtracker.data import LEVELS, evaluate, load_vacancies, week_start
+from jobtracker.db import tashkent_now
+from jobtracker.models import clean_texts, level_word, live_version, load, years_required
+
+MIN_WORDS = 15        # only 2 of 4,375 real IT vacancies are shorter
+MAX_CHARS = 6000
+LOGGED_CHARS = 500    # the log keeps only the start of the input
+
+
+# --- 1. input checks ---------------------------------------------------------------------------
+
+def check_input(text):
+    """An error message, or None when the text can be estimated."""
+    if not isinstance(text, str):
+        return "Please send the vacancy as text."
+    text = text.strip()
+    if not text:
+        return "The text is empty. Paste a job vacancy."
+    if len(text) > MAX_CHARS:
+        return f"The text is too long (max {MAX_CHARS} characters). Paste one vacancy."
+    if len(re.findall(r"\w+", text)) < MIN_WORDS:
+        return (f"The text is too short (at least {MIN_WORDS} words). Paste the full vacancy "
+                "with role, requirements and experience.")
+    return None
+
+
+# --- 2. prediction -----------------------------------------------------------------------------
+
+def level_reason(text):
+    """Why the level is what it is, in plain words. The level label comes from the level word or
+    the years of experience in the post, so we say when the post states it and when it is a guess."""
+    clean = clean_texts([text])[0]
+    if level_word(clean):
+        return "stated", "the post names the level"
+    years = years_required(clean)
+    if years is not None:
+        return "stated", (f"the post asks for {years:g}+ years of experience "
+                          "(under 1 year = junior, 1–3 = middle, 3+ = senior)")
+    return "guess", ("the post states no level or experience, so this is a rough guess "
+                     "from the rest of the text")
+
+
+class Predictor:
+    """One model version, loaded once."""
+
+    def __init__(self, version=None):
+        self.version = version or live_version()
+        models, self.meta = load(self.version)
+        self.level_model, self.salary_model = models["level"], models["salary"]
+
+    def predict(self, text):
+        source, reason = level_reason(text)
+        confidence = None                                    # rule baselines have none
+        if hasattr(self.level_model, "predict_proba"):
+            confidence = round(float(self.level_model.predict_proba([text])[0].max()), 2)
+        salary = float(self.salary_model.predict([text])[0])
+        if "salary_range_ratio" in self.meta:                # half of real salaries fall in here
+            low_ratio, high_ratio = self.meta["salary_range_ratio"]
+            low, high = salary * low_ratio, salary * high_ratio
+        else:
+            low, high = salary - self.meta["salary_cv_mae"], salary + self.meta["salary_cv_mae"]
+        return {
+            "level": str(self.level_model.predict([text])[0]),
+            "level_source": source,                          # stated / guess
+            "reason": reason,
+            "confidence": confidence,
+            "salary_usd": round(salary, -1),
+            "salary_low": max(MIN_USD, round(low, -1)),
+            "salary_high": round(high, -1),
+            "model_version": self.version,
+        }
+
+
+# --- 3. prediction log and feedback ----------------------------------------------------------
+
+def log_prediction(conn, text, result):
+    """One row per request, input without personal data. Returns the row id (for feedback)."""
+    prediction = {k: result[k] for k in ("level", "salary_usd", "salary_low", "salary_high")}
+    cur = conn.execute(
+        "INSERT INTO prediction_log (time, input, prediction, confidence, model_version)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (tashkent_now(), scrub_pii(text)[:LOGGED_CHARS], json.dumps(prediction),
+         result["confidence"], result["model_version"]),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def check_feedback(level, salary):
+    """Validate a user's correction. Returns (error, label dict)."""
+    label = {}
+    if level:
+        if level not in LEVELS:
+            return "Level must be junior, middle or senior.", None
+        label["level"] = level
+    if salary not in (None, ""):
+        try:
+            salary = float(salary)
+        except (TypeError, ValueError):
+            return "Salary must be a number (USD per month).", None
+        if not MIN_USD <= salary <= MAX_USD:
+            return f"Salary must be between {MIN_USD} and {MAX_USD:,} USD per month.", None
+        label["salary_usd"] = salary
+    if not label:
+        return "Choose a level or enter a salary.", None
+    return None, label
+
+
+def save_feedback(conn, prediction_id, label):
+    """Store a user's correction as the label of that prediction (feedback loop)."""
+    updated = conn.execute("UPDATE prediction_log SET label = ?, label_time = ? WHERE id = ?",
+                           (json.dumps(label), tashkent_now(), prediction_id)).rowcount
+    conn.commit()
+    return updated == 1
+
+
+# --- 4. weekly dashboard -----------------------------------------------------------------------
+
+WEEKS = 12          # the dashboard looks at the last 12 weeks of posts
+
+
+def market_stats(conn):
+    df = load_vacancies(conn)
+    since = df["posted_at"].max() - pd.Timedelta(weeks=WEEKS)
+    df = df[df["posted_at"] > since]
+    per_week = week_start(df["posted_at"]).value_counts().sort_index()
+    skills = Counter(s for row in df["skills"] for s in json.loads(row or "[]"))
+    by_level = (df.dropna(subset=["salary_usd", "level"]).groupby("level")["salary_usd"]
+                .agg(["count", "median"]).reindex(LEVELS).dropna())
+    return {
+        "since": since.strftime("%d %b %Y"),
+        "posts": len(df),
+        "per_week": [(d.strftime("%d %b"), int(n)) for d, n in per_week.items()],
+        "top_skills": skills.most_common(15),
+        "salary_by_level": [(lvl, int(r["count"]), int(r["median"])) for lvl, r in by_level.iterrows()],
+    }
+
+
+# --- 5. monitoring -----------------------------------------------------------------------------
+
+def usage(conn, days=30):
+    """Predictions per day, how many got a user correction, and inputs unlike our data."""
+    log = pd.read_sql("SELECT time, input, label FROM prediction_log", conn)
+    if log.empty:
+        return {"total": 0, "per_day": [], "labelled": 0, "odd": {}}
+    per_day = log["time"].str[:10].value_counts().sort_index().tail(days)   # Tashkent days
+    texts = log["input"]
+    odd = {
+        "no level word and no years": int(sum(level_word(t.lower()) is None and
+                                              years_required(t) is None for t in texts)),
+        f"very long (cut to {LOGGED_CHARS} chars)": int((texts.str.len() >= LOGGED_CHARS).sum()),
+    }
+    return {"total": len(log), "per_day": list(per_day.items()),
+            "labelled": int(log["label"].notna().sum()), "odd": odd}
+
+
+def live_metric(conn, predictor, created):
+    """The live model's error on each NEW week of collected posts (published after the model was
+    created). Shown only after the v1 release: before it, new weeks belong to the test set."""
+    df = load_vacancies(conn)
+    df = df[df["posted_at"] > pd.Timestamp(created).tz_convert("UTC")]
+    rows = []
+    for start, week in df.groupby(week_start(df["posted_at"])):
+        s = evaluate(predictor.level_model, predictor.salary_model, week)
+        rows.append({"week": start.strftime("%d %b %Y"), "posts": len(week),
+                     "level_f1": s["level_macro_f1"], "salary_mae": s["salary_mae"]})
+    return rows

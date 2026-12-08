@@ -65,17 +65,21 @@ def text_hash(text: str) -> str:
 
 # --- 3. salary stripping (leakage guard) -------------------------------------
 
-_CURRENCY = (
-    r"\$|usd|у\.?е\.?|долл\w*|dollar\w*|€|eur\w*|евро|"
-    r"uzs|сум\w*|сўм\w*|so['ʻ’‘`]?u?m\w*|sum\b|руб\w*|rub\w*|₽|"
-    r"млн|mln|million\w*|миллион\w*|тыс\.?|ming|k\b|к\b"
+# Currency words, matched as WHOLE words only (an earlier version without word boundaries also cut
+# normal words: "Ruby" -> "y", "programming" -> "program", "work" -> "wor", "разработчик" -> "разработчи").
+# "k" / "к" ("2k") count only right after a number, see _NUM_WITH_MULT.
+_CURRENCY_WORDS = (
+    r"usd|у\.?е|долл\w*|dollar\w*|eur|euros?|евро|"
+    r"uzs|сум|сума|сумов|сумах|сўм\w*|so['ʻ’‘`]?m(?:dan|gacha|ga|lik)?|soums?|sum|"
+    r"руб\w*|rub|rubl\w*|млн|mln|million\w*|миллион\w*|тыс\w*|thousand\w*|ming"
 )
 # a number followed by a multiplier ("1.5 mln", "2k", "500 тыс")
-_NUM_WITH_MULT = re.compile(r"\d+(?:[.,]\d+)?\s*(?:k|к|млн|mln|тыс\.?|ming|million\w*|миллион\w*)\b",
+_NUM_WITH_MULT = re.compile(r"\d+(?:[.,]\d+)?\s*(?:k|к|млн|mln|тыс\.?|thousand\w*|ming|million\w*|миллион\w*)\b",
                             re.IGNORECASE)
 # any number with 3+ digits, allowing thousand separators: 800, 1500, 1 500 000, 1,500.00
-_BIG_NUM = re.compile(r"\d{1,3}(?:[  .,]\d{3})+(?:[.,]\d+)?|\d{3,}(?:[.,]\d+)?")
-_CURRENCY_RE = re.compile(rf"(?:{_CURRENCY})", re.IGNORECASE)
+_BIG_NUM = re.compile(r"\d{1,3}(?:[  .,]\d{3})+(?:[.,]\d+)?|\d{3,}(?:[.,]\d+)?")
+# currency symbols anywhere, currency words only as whole words
+_CURRENCY_RE = re.compile(rf"[$€₽]|(?<!\w)(?:{_CURRENCY_WORDS})(?!\w)\.?", re.IGNORECASE)
 
 
 def strip_salary(text: str) -> str:

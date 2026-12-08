@@ -104,3 +104,13 @@ def test_level_label_rule():
     assert lvl(level="unknown", level_evidence="none", years_experience_min=2) == "middle"
     assert lvl(level="unknown", level_evidence="none", years_experience_min=3) == "senior"
     assert lvl(level="unknown", level_evidence="none", years_experience_min=None) == "unknown"
+
+
+def test_strip_salary_english_amounts():
+    assert strip_salary("Salary 500 thousand soums, 3 years") == "Salary , 3 years"
+
+
+def test_strip_salary_keeps_normal_words():
+    # an earlier version cut currency letters out of normal words ("Ruby" -> "y", "work" -> "wor")
+    text = "Ruby, programming, neural networks, framework, some work in Europe, разработчик"
+    assert strip_salary(text) == text

@@ -1,5 +1,5 @@
 # Uzbekistan IT Job Market Tracker
-Paste an IT job vacancy from Uzbekistan and get its level (junior / middle / senior) and an estimated
+Paste an IT job vacancy from Uzbekistan (in English) and get its level (junior / middle / senior) and an estimated
 monthly salary, plus a weekly view of the skills employers ask for. Built for students and the career centre.
 
 Live link: https://web-production-64885b5b.up.railway.app  (also `/dashboard`, `/monitor`)
@@ -34,6 +34,7 @@ Telegram channels ─┐
 hh.uz vacancies  ──┘         │
                              ▼
                    extract.py (Gemini: labels only) ─► vacancies
+                   extract.py --translate (Gemini: English text) ─► translations
                              │
                              ▼
                    train.py (CV, one Pipeline per target) ─► models/model_vN.joblib + .json, models/LIVE
@@ -41,17 +42,17 @@ hh.uz vacancies  ──┘         │
                              ▼
                    app.py (estimate, dashboard, monitor) ─► prediction_log (+ user corrections = labels)
                              │
-                   weekly.py (Mondays): backup → collect → extract → retrain.py (promotion gate)
+                   weekly.py (Mondays): backup → collect → extract → translate → retrain.py (promotion gate)
 ```
 
 ## Code
 | File | What it does |
 |---|---|
 | `collect.py` | new posts from Telegram channels and hh.uz into the database |
-| `extract.py` | Gemini turns each post into labels (level, salary, skills, IT job?) |
+| `extract.py` | Gemini turns each post into labels (level, salary, skills, IT job?); `--translate` makes the English text the models read |
 | `train.py` | cross-validates all models, saves the chosen ones as a version |
 | `retrain.py` | trains a new candidate; it replaces the live model only if it is better |
-| `weekly.py` | the weekly job (backup, collect, extract, retrain) and its Monday timer |
+| `weekly.py` | the weekly job (backup, collect, extract, translate, retrain) and its Monday timer |
 | `app.py` | the website: routes only |
 | `jobtracker/config.py`, `db.py` | settings, database tables |
 | `jobtracker/telegram.py`, `hh.py` | the two collectors (polite: delay, honest User-Agent, stop if blocked) |
@@ -68,6 +69,9 @@ Public Telegram IT job channels and hh.uz (with permission, `docs/hh_permission.
 2026-09-01). Phone numbers, e-mails, @usernames, links and names are removed before anything is
 stored. Gemini reads each post and fills in the labels (data cleaning only, never the served
 prediction). A second reading of 100 posts agreed on 96% of levels (`docs/labels/label_check.md`).
+Posts are in Uzbek, Russian and English, so Gemini also translates every IT vacancy to English
+(offline, table `translations`) and the models are trained on English text only: one vocabulary
+instead of three (experiment log rows 40–42). The app therefore asks users for English text.
 
 ## How to run
 ```bash
@@ -76,6 +80,7 @@ pip install -r requirements.txt
 cp .env.example .env               # add GEMINI_API_KEY (free, aistudio.google.com/apikey)
 python collect.py                  # new posts (first time: --full --pages 150)
 python extract.py                  # labels (resumable)
+python extract.py --translate      # English text for the models (resumable)
 python -m pytest                   # checks
 python train.py --cv-only          # compare models (CV on train only)
 python train.py                    # save the best as models/model_vN.joblib + .json

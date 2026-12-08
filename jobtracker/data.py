@@ -16,10 +16,11 @@ LEVEL_MAP = {"intern": "junior", "junior": "junior", "middle": "middle",
 LEVELS = ["junior", "middle", "senior"]
 
 
-def load_vacancies(conn, english: bool = False) -> pd.DataFrame:
+def load_vacancies(conn, english: bool = True) -> pd.DataFrame:
     """All extracted IT job posts, oldest first, with a `split` column (train / test).
-    english=True (experiment): `text` is the English translation made offline by Gemini;
-    posts not translated yet are left out."""
+    english=True (default, decided 2026-12-09, log row 41): `text` is the English translation
+    made offline by Gemini (extract.py --translate); posts not translated yet are left out.
+    english=False: the original post text (Uzbek / Russian / English)."""
     text, join = ("t.text_en AS text", "JOIN translations t ON t.raw_id = r.id") if english else ("r.text", "")
     df = pd.read_sql(
         f"""SELECT r.id, r.channel, r.posted_at, {text},

@@ -3,9 +3,9 @@
     python train.py --cv-only            # compare all models with cross-validation, save nothing
     python train.py                      # save the best as the next version (models/model_vN.*)
     python train.py --version v1 --final # RELEASE ONLY: also scores the test set, once
-    python train.py --cv-only --english  # experiment: the same on the English translations
+    python train.py --cv-only --original # experiment: the same on the original (untranslated) text
 
-1. load the unique IT vacancies; split by date (train: before TEST_START, test: after)
+1. load the unique IT vacancies (English translations); split by date (train: before TEST_START, test: after)
 2. on the TRAIN part only: time-ordered 5-fold cross-validation of every candidate
    (learn on older posts, check on the next newer ones)
 3. refit the best level and salary models on all train rows; measure the salary range
@@ -62,8 +62,8 @@ def main(argv=None):
     parser.add_argument("--salary", help="salary model to save (default: lowest MAE)")
     parser.add_argument("--final", action="store_true", help="score the test set (release only)")
     parser.add_argument("--cv-only", action="store_true", help="compare models, save nothing")
-    parser.add_argument("--english", action="store_true",
-                        help="train on the English translations (extract.py --translate)")
+    parser.add_argument("--original", action="store_true",
+                        help="train on the original text instead of the English translations")
     args = parser.parse_args(argv)
 
     version = args.version or models.next_version()
@@ -74,7 +74,7 @@ def main(argv=None):
                          "It may be used only once (handbook rule).")
 
     # 1. data
-    df = load_vacancies(connect(), english=args.english)
+    df = load_vacancies(connect(), english=not args.original)
     train, test = df[df["split"] == "train"], df[df["split"] == "test"]
     lv, sal = level_rows(train), salary_rows(train)
     print(f"{len(df)} IT vacancies: {len(train)} train / {len(test)} test (test from {TEST_START})")
@@ -107,7 +107,7 @@ def main(argv=None):
         "data": {"vacancies": len(df), "train": len(train), "test": len(test),
                  "train_level_rows": len(lv), "train_salary_rows": len(sal),
                  "test_start": TEST_START, "extraction_prompt": PROMPT_VERSION,
-                 "text": "english translation" if args.english else "original"},
+                 "text": "original" if args.original else "english translation"},
         "cv": {"level": level_cv, "salary": salary_cv},
         "salary_cv_mae": salary_cv[salary_name]["mae"],
         "salary_range_ratio": salary_spread(models.salary_candidates()[salary_name],

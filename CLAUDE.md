@@ -21,6 +21,7 @@ Work plan and task status: **`PLAN.md`** (update checkboxes as tasks finish).
 - **LLM (Google Gemini API, free tier, `gemini-3.5-flash-lite`) = data cleaning only:** extracts structured fields/labels from raw posts into the DB (structured outputs, 10 posts per request, resumable). Only PII-scrubbed text is sent (free-tier data may be used by Google). It never makes the served prediction.
 - **Keep it simple (instructor, 2026-12-01):** course models only, each on plain TF-IDF in ONE Pipeline; no extra feature engineering or extra learned components. Input checks are simple rules (type, empty, too short, too long). Code layout: see README "Code" table; do not add new modules or scripts without need.
 - **Serving uses raw text → sklearn Pipeline only.** No LLM call at serving time (avoids training–serving skew and outside dependency).
+- **English-only (decided 2026-12-09, experiment log rows 40–42):** every IT vacancy (train + test) is translated to English offline by Gemini (`extract.py --translate`, table `translations`); models train on the English text (`train.py --original` = old text, experiments only). The app asks for English and rejects other text (`clean.is_english`); users translate posts themselves. `weekly.py` translates new posts after extraction.
 - **Leakage guard:** strip salary amounts/currency from input text before training and serving.
 - **Store** `raw_text`, `extracted_json`, `llm_model`, `prompt_version` per post; dedupe before extraction (never pay twice).
 - **Validate LLM labels:** hand-label ~100 posts, report agreement.

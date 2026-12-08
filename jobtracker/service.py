@@ -1,6 +1,6 @@
 """What the web app does, in one place (app.py only maps URLs to these functions).
 
-1. check_input()     simple input checks: wrong type, empty, too long, too short
+1. check_input()     simple input checks: wrong type, empty, too long, too short, not English
 2. Predictor         loads model_vN once; predict() -> level (+ why) and salary (+ range)
 3. log_prediction()  one row per request in prediction_log; check/save_feedback() = user labels
 4. market_stats()    numbers for the weekly dashboard (counts and medians, no model)
@@ -13,7 +13,7 @@ from collections import Counter
 
 import pandas as pd
 
-from jobtracker.clean import MAX_USD, MIN_USD, scrub_pii
+from jobtracker.clean import MAX_USD, MIN_USD, is_english, scrub_pii
 from jobtracker.data import LEVELS, evaluate, load_vacancies, week_start
 from jobtracker.db import tashkent_now
 from jobtracker.models import clean_texts, level_word, live_version, load, years_required
@@ -37,6 +37,9 @@ def check_input(text):
     if len(re.findall(r"\w+", text)) < MIN_WORDS:
         return (f"The text is too short (at least {MIN_WORDS} words). Paste the full vacancy "
                 "with role, requirements and experience.")
+    if not is_english(text):
+        return ("Please paste the vacancy in English. The model was trained on English text "
+                "(translate an Uzbek or Russian post first, e.g. with Google Translate).")
     return None
 
 
@@ -136,7 +139,7 @@ WEEKS = 12          # the dashboard looks at the last 12 weeks of posts
 
 
 def market_stats(conn):
-    df = load_vacancies(conn)
+    df = load_vacancies(conn, english=False)          # counts only: include untranslated posts
     since = df["posted_at"].max() - pd.Timedelta(weeks=WEEKS)
     df = df[df["posted_at"] > since]
     per_week = week_start(df["posted_at"]).value_counts().sort_index()

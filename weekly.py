@@ -1,4 +1,4 @@
-"""The weekly job: backup -> collect -> label -> retrain (promotion gate).
+"""The weekly job: backup -> collect -> label -> translate to English -> retrain (promotion gate).
 
     python weekly.py            # run it now
 
@@ -21,7 +21,7 @@ import collect
 import retrain
 from jobtracker.config import DB_PATH, ROOT, TASHKENT
 from jobtracker.db import connect
-from jobtracker.llm import extract
+from jobtracker.llm import extract, translate
 from jobtracker.models import released
 
 KEEP_BACKUPS = 4
@@ -50,6 +50,7 @@ def main():
     backup_db()
     collect.main([])
     print(extract(connect()))
+    print(translate(connect()))                     # the models read English text
     if not released():
         print("retrain: skipped (v1 not released yet; the newest weeks are the frozen test set)")
         return

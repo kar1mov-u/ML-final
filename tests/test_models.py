@@ -37,6 +37,6 @@ def test_split_by_date(tmp_path):
         conn.execute("INSERT INTO vacancies (raw_id, is_job_post, is_it_job, level, salary_usd,"
                      " extracted_json, llm_model, prompt_version, extracted_at)"
                      " VALUES (?, 1, 1, 'lead', 1000, '{}', 'test', 'v0', 'now')", (i + 1,))
-    df = load_vacancies(conn)
+    df = load_vacancies(conn, english=False)
     assert list(df["split"]) == ["train", "test"]
     assert list(df["level"]) == ["senior", "senior"]            # lead merged into senior

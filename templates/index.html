@@ -30,15 +30,15 @@
 </head>
 <body>
   <h1>IT Job Level &amp; Salary Estimator</h1>
-  <p class="sub">Paste an IT job vacancy from Uzbekistan (Uzbek, Russian or English) to see its level
-    and a salary estimate. · <a href="/dashboard">What the market wants this week</a></p>
+  <p class="sub">Paste an IT job vacancy from Uzbekistan <b>in English</b> to see its level
+    and a salary estimate. Uzbek or Russian post? Translate it first (e.g. Google Translate). · <a href="/dashboard">What the market wants this week</a></p>
 
   <form method="post" id="estimate">
     <textarea name="text" id="text" placeholder="Paste the whole vacancy: role, requirements, experience…">{{ text }}</textarea>
     <div class="examples">No vacancy at hand? Try one:
-      <button type="button" data-example="Ищем Middle Python разработчика в финтех-команду. Опыт от 2 лет. Django, PostgreSQL, Redis, Docker. Офис в Ташкенте, полный день.">Python, Russian</button>
-      <button type="button" data-example="Junior Frontend dasturchi kerak! Kompaniya: IT startap. Hudud: Toshkent, ofis. Maosh: 5 000 000 - 7 000 000 so'm. Talablar: React, JavaScript, HTML, CSS bilimi, Git bilan ishlay olish. Tajriba talab qilinmaydi, o'qitamiz. Ish vaqti: 9:00 - 18:00, 5/2.">Frontend, Uzbek</button>
-      <button type="button" data-example="We are hiring a Senior DevOps Engineer: 5+ years of experience, Kubernetes, AWS, Terraform, CI/CD, monitoring with Prometheus. Remote or office in Tashkent.">DevOps, English</button>
+      <button type="button" data-example="We are looking for a Middle Python developer for our fintech team. Experience from 2 years. Django, PostgreSQL, Redis, Docker. Office in Tashkent, full-time.">Python</button>
+      <button type="button" data-example="Junior Frontend developer wanted! Company: IT startup. Location: Tashkent, office. Requirements: knowledge of React, JavaScript, HTML, CSS, ability to work with Git. No experience required, we will train you. Working hours: 9:00 - 18:00, 5/2.">Frontend</button>
+      <button type="button" data-example="We are hiring a Senior DevOps Engineer: 5+ years of experience, Kubernetes, AWS, Terraform, CI/CD, monitoring with Prometheus. Remote or office in Tashkent.">DevOps</button>
     </div>
     <button type="submit" id="go">Estimate</button>
   </form>

@@ -16,6 +16,11 @@ def test_input_checks():
     assert check_input("a " * 5000)                             # too long
     assert check_input("We need a Python developer with Django, PostgreSQL and 2 years of "
                        "experience, office in Tashkent, full time") is None
+    # English only: the model is trained on English translations
+    assert check_input("Ищем Middle Python разработчика в финтех-команду. Опыт от 2 лет. Django, "
+                       "PostgreSQL, Redis, Docker. Офис в Ташкенте, полный день, хорошие условия.")
+    assert check_input("Junior Frontend dasturchi kerak! Talablar: React, JavaScript, HTML, CSS "
+                       "bilimi, Git bilan ishlay olish. Tajriba talab qilinmaydi, o'qitamiz.")
 
 
 def test_feedback_checks():

@@ -89,6 +89,9 @@ def main(argv=None):
                  "heldout_posts": len(week)},
         "cv": live.meta["cv"],                       # model types unchanged unless --level/--salary
         "salary_cv_mae": live.meta["salary_cv_mae"],
+        # the app shows "half of similar jobs pay between ..." from these CV ratios (same salary model type)
+        **({"salary_range_ratio": live.meta["salary_range_ratio"]}
+           if "salary_range_ratio" in live.meta and salary_name == live.meta["salary_model"] else {}),
         "test": None,
         "gate": {"against": live.version, "live": old, "candidate": new, "promoted": promoted},
     })

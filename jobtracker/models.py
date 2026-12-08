@@ -46,6 +46,9 @@ LEVEL_WORDS = {
     "junior": r"\b(junior|джун\w*|intern|стажер\w*|стажёр\w*|amaliyotchi|trainee)\b",
 }
 YEARS = re.compile(r"(\d+(?:[.,]\d)?)\s*\+?\s*(?:years?|yrs?|год\w*|лет|yil)", re.IGNORECASE)
+# a range like "1–3 years", "1 to 3 years" (hh.uz writes "Work experience: 1–3 years" on every vacancy)
+YEARS_RANGE = re.compile(r"(\d+(?:[.,]\d)?)\s*(?:[-–—]|to|до)\s*\d+(?:[.,]\d)?\s*\+?\s*(?:years?|yrs?|год\w*|лет|yil)",
+                         re.IGNORECASE)
 
 
 def level_word(text):
@@ -53,10 +56,19 @@ def level_word(text):
     return next((lvl for lvl, pattern in LEVEL_WORDS.items() if re.search(pattern, text)), None)
 
 
-def years_required(text):
-    """Years of experience asked for ("3+ years" -> 3.0), or None."""
+def years_required(text, lowest_in_range=False):
+    """Years of experience asked for ("3+ years" -> 3.0), or None.
+    For a range ("1–3 years") v1 reads the upper number (3, a bug found at the v1 release);
+    lowest_in_range=True reads the lower one (1), like the label rule (minimum years)."""
     match = YEARS.search(text)
-    return float(match.group(1).replace(",", ".")) if match else None
+    if not match:
+        return None
+    number = match.group(1)
+    if lowest_in_range:
+        whole = YEARS_RANGE.search(text[:match.end()])
+        if whole and whole.end() == match.end():          # this number ends a range
+            number = whole.group(1)
+    return float(number.replace(",", "."))
 
 
 def level_from_years(years):
@@ -64,7 +76,12 @@ def level_from_years(years):
 
 
 class KeywordLevelRule(BaseEstimator, ClassifierMixin):
-    """A level word wins, else the years of experience, else the most frequent training level."""
+    """A level word wins, else the years of experience, else the most frequent training level.
+    lowest_in_range=True (v2 candidate): "1–3 years" counts as 1 year, not 3. Saved v1 files have no
+    such setting, so getattr() below keeps them exactly as released."""
+
+    def __init__(self, lowest_in_range=False):
+        self.lowest_in_range = lowest_in_range
 
     def fit(self, X, y):
         self.classes_, counts = np.unique(y, return_counts=True)
@@ -72,7 +89,7 @@ class KeywordLevelRule(BaseEstimator, ClassifierMixin):
         return self
 
     def _one(self, text):
-        years = years_required(text)
+        years = years_required(text, getattr(self, "lowest_in_range", False))
         return level_word(text) or (level_from_years(years) if years is not None else self.fallback_)
 
     def predict(self, X):
@@ -135,6 +152,7 @@ def level_candidates():
     return {
         "dummy_most_frequent": make(DummyClassifier(strategy="most_frequent")),
         "smart_keyword_rule": make(KeywordLevelRule()),
+        "keyword_rule_ranges": make(KeywordLevelRule(lowest_in_range=True)),   # v2 candidate
         "naive_bayes": make(MultinomialNB(alpha=0.5), tfidf()),
         "logistic_regression": make(LogisticRegression(max_iter=3000, class_weight="balanced"),
                                     tfidf()),

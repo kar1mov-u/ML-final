@@ -45,13 +45,13 @@ def check_input(text):
 
 # --- 2. prediction -----------------------------------------------------------------------------
 
-def level_reason(text):
+def level_reason(text, lowest_in_range=False):
     """Why the level is what it is, in plain words. The level label comes from the level word or
     the years of experience in the post, so we say when the post states it and when it is a guess."""
     clean = clean_texts([text])[0]
     if level_word(clean):
         return "stated", "the post names the level"
-    years = years_required(clean)
+    years = years_required(clean, lowest_in_range)
     if years is not None:
         return "stated", (f"the post asks for {years:g}+ years of experience "
                           "(under 1 year = junior, 1–3 = middle, 3+ = senior)")
@@ -68,7 +68,7 @@ class Predictor:
         self.level_model, self.salary_model = models["level"], models["salary"]
 
     def predict(self, text):
-        source, reason = level_reason(text)
+        source, reason = level_reason(text, getattr(self.level_model[-1], "lowest_in_range", False))
         confidence = None                                    # rule baselines have none
         if hasattr(self.level_model, "predict_proba"):
             confidence = round(float(self.level_model.predict_proba([text])[0].max()), 2)

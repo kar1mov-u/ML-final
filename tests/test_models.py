@@ -40,3 +40,15 @@ def test_split_by_date(tmp_path):
     df = load_vacancies(conn, english=False)
     assert list(df["split"]) == ["train", "test"]
     assert list(df["level"]) == ["senior", "senior"]            # lead merged into senior
+
+
+def test_experience_range_reads_lower_number_only_in_v2():
+    from jobtracker.models import years_required
+    text = "work experience: 1–3 years, python"
+    assert years_required(text) == 3.0                          # v1 behaviour, kept frozen
+    assert years_required(text, lowest_in_range=True) == 1.0    # v2 candidate
+    assert years_required("from 1 to 3 years", lowest_in_range=True) == 1.0
+    assert years_required("3+ years of experience", lowest_in_range=True) == 3.0
+    rule = KeywordLevelRule(lowest_in_range=True).fit(["x"], ["middle"])
+    assert list(rule.predict([text])) == ["middle"]
+    assert list(KeywordLevelRule().fit(["x"], ["middle"]).predict([text])) == ["senior"]

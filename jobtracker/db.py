@@ -6,6 +6,7 @@ Tables
 - prediction_log  one row per prediction served by the app (handbook minimum columns)
 - hh_meta         hh.uz's own structured fields for hh vacancies (salary, experience, skills)
 - hh_skipped      hh.uz vacancy ids we checked and rejected as non-IT (never fetched again)
+- translations    English translation of each IT vacancy (Gemini, offline; experiment, see llm.py)
 """
 import sqlite3
 from datetime import datetime, timezone
@@ -69,6 +70,14 @@ CREATE TABLE IF NOT EXISTS hh_meta (
     experience     TEXT,                     -- hh's experience bucket, e.g. "1–3 года"
     skills         TEXT,                     -- JSON list of hh key skills
     collected_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS translations (
+    raw_id          INTEGER PRIMARY KEY REFERENCES raw_posts(id),
+    text_en         TEXT NOT NULL,           -- the post in English (made offline, never at serving)
+    llm_model       TEXT NOT NULL,
+    prompt_version  TEXT NOT NULL,
+    translated_at   TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS hh_skipped (

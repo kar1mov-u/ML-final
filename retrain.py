@@ -2,6 +2,7 @@
 
     python retrain.py                    # candidate uses the same model types as the live model
     python retrain.py --level logistic_regression --salary ridge
+    python retrain.py --days 11           # a longer held-out window (default: the newest 7 days)
 
 The promotion gate
 1. held-out data = the latest week of collected posts (the newest 7 days)
@@ -47,6 +48,8 @@ def main(argv=None):
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--level", help="level model for the candidate (default: same as live)")
     parser.add_argument("--salary", help="salary model for the candidate (default: same as live)")
+    parser.add_argument("--days", type=int, default=7,
+                        help="held-out window: the newest N days of posts (default 7)")
     args = parser.parse_args(argv)
 
     if not models.released():
@@ -61,7 +64,7 @@ def main(argv=None):
 
     # 1. held-out = latest week; 2. train on everything before it + user feedback
     df = load_vacancies(conn)
-    week_start = df["posted_at"].max() - pd.Timedelta(days=7)
+    week_start = df["posted_at"].max() - pd.Timedelta(days=args.days)
     week, older = df[df["posted_at"] > week_start], df[df["posted_at"] <= week_start]
     extra = feedback_rows(conn)
     train_level = pd.concat([level_rows(older)[["text", "level"]], extra.dropna(subset=["level"])])

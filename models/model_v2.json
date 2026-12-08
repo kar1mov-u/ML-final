@@ -1,0 +1,83 @@
+{
+  "version": "v2",
+  "created": "2026-12-09T02:07:47+05:00",
+  "level_model": "keyword_rule_ranges",
+  "salary_model": "ridge",
+  "data": {
+    "train_level_rows": 3480,
+    "train_salary_rows": 3584,
+    "user_corrections": 0,
+    "heldout_week_start": "2026-11-24",
+    "heldout_posts": 81
+  },
+  "cv": {
+    "level": {
+      "dummy_most_frequent": {
+        "macro_f1": 0.2358
+      },
+      "smart_keyword_rule": {
+        "macro_f1": 0.7647
+      },
+      "naive_bayes": {
+        "macro_f1": 0.295
+      },
+      "logistic_regression": {
+        "macro_f1": 0.6726
+      }
+    },
+    "salary": {
+      "dummy_median": {
+        "mae": 711.4178,
+        "over30": 0.3321
+      },
+      "smart_keyword_median": {
+        "mae": 710.5817,
+        "over30": 0.3457
+      },
+      "linear_regression": {
+        "mae": 594.7548,
+        "over30": 0.3791
+      },
+      "ridge": {
+        "mae": 567.4506,
+        "over30": 0.4034
+      },
+      "knn": {
+        "mae": 604.8872,
+        "over30": 0.3727
+      },
+      "decision_tree": {
+        "mae": 666.498,
+        "over30": 0.3636
+      }
+    }
+  },
+  "salary_cv_mae": 567.4506,
+  "salary_range_ratio": [
+    0.598,
+    1.299
+  ],
+  "test": null,
+  "gate": {
+    "against": "v1",
+    "live": {
+      "level_macro_f1": 0.5879,
+      "salary_mae": 368.59,
+      "salary_over30": 0.4848,
+      "rows": {
+        "level": 68,
+        "salary": 33
+      }
+    },
+    "candidate": {
+      "level_macro_f1": 0.7507,
+      "salary_mae": 317.82,
+      "salary_over30": 0.303,
+      "rows": {
+        "level": 68,
+        "salary": 33
+      }
+    },
+    "promoted": true
+  }
+}

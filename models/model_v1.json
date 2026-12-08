@@ -1,0 +1,72 @@
+{
+  "version": "v1",
+  "created": "2026-12-09T01:53:07+05:00",
+  "level_model": "smart_keyword_rule",
+  "salary_model": "ridge",
+  "data": {
+    "vacancies": 4375,
+    "train": 3421,
+    "test": 954,
+    "train_level_rows": 2610,
+    "train_salary_rows": 3163,
+    "test_start": "2026-09-01",
+    "extraction_prompt": "v2",
+    "text": "english translation"
+  },
+  "cv": {
+    "level": {
+      "dummy_most_frequent": {
+        "macro_f1": 0.2358
+      },
+      "smart_keyword_rule": {
+        "macro_f1": 0.7647
+      },
+      "naive_bayes": {
+        "macro_f1": 0.295
+      },
+      "logistic_regression": {
+        "macro_f1": 0.6726
+      }
+    },
+    "salary": {
+      "dummy_median": {
+        "mae": 711.4178,
+        "over30": 0.3321
+      },
+      "smart_keyword_median": {
+        "mae": 710.5817,
+        "over30": 0.3457
+      },
+      "linear_regression": {
+        "mae": 594.7548,
+        "over30": 0.3791
+      },
+      "ridge": {
+        "mae": 567.4506,
+        "over30": 0.4034
+      },
+      "knn": {
+        "mae": 604.8872,
+        "over30": 0.3727
+      },
+      "decision_tree": {
+        "mae": 666.498,
+        "over30": 0.3636
+      }
+    }
+  },
+  "salary_cv_mae": 567.4506,
+  "salary_range_ratio": [
+    0.598,
+    1.299
+  ],
+  "test": {
+    "level_macro_f1": 0.5995,
+    "salary_mae": 496.46,
+    "salary_over30": 0.4604,
+    "rows": {
+      "level": 830,
+      "salary": 404
+    }
+  }
+}

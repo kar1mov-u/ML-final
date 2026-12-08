@@ -1,9 +1,9 @@
 # Release checklist (first day of week 13)
 
-Prepared 2026-12-09: the items marked [x] were checked on the live v0 service. The rest happen on release day.
+Released 2026-12-09. Test (once): level macro F1 0.600, salary MAE $496 (see `docs/model_card_v1.md`).
 
-- [ ] `python train.py --version v1 --final` rebuilds the model from the database and saves `models/model_v1.joblib` and `models/model_v1.json`
-- [ ] The test-set score is computed once and written into `model_v1.json` (`"test"` field); copied into `docs/model_card_v1.md`
+- [x] `python train.py --version v1 --final` rebuilds the model from the database and saves `models/model_v1.joblib` and `models/model_v1.json`
+- [x] The test-set score is computed once and written into `model_v1.json` (`"test"` field); copied into `docs/model_card_v1.md`
 - [x] The app loads the model file and shows its version (page footer and `/health`) — checked with v0; re-check shows `v1` after deploy
 - [x] Every prediction is logged (`prediction_log`: time, input, prediction, confidence, model_version, label, label_time). The keyword rule has no probability, so `confidence` is empty for the level
 - [x] Bad inputs get a clear message, not a crash (empty, wrong type, too short, too long, not English) — `tests/test_app.py`

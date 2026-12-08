@@ -22,9 +22,18 @@
 | Smart baseline (keyword rule / keyword median) | 0.765 | $711 | not scored |
 | Logistic regression / naive Bayes (level) | 0.673 / 0.295 | | not scored |
 | Linear regression / kNN / tree (salary) | | $595 / $605 / $666 | not scored |
-| **Released: keyword rule + Ridge** | **0.765** | **$567** | level F1 ___, salary MAE ___ |
+| **Released: keyword rule + Ridge** | **0.765** | **$567** | **level F1 0.600, salary MAE $496** (over30 46%; 830 level / 404 salary rows) |
 
+- **Test vs CV (released 2026-12-09, test computed once):** salary is better on test ($496 vs $567),
+  level is much worse (0.600 vs 0.765). The test period is **71% hh.uz posts** (train: 1%), because hh.uz
+  was scraped only for recent, active vacancies. hh.uz shows "Work experience: 1–3 years" on every
+  vacancy; the rule reads the upper number (3) and says senior, while the label rule says middle:
+  254 of 356 middle test posts were called senior. On posts that name the level the rule still gets
+  0.771 (CV 0.792). Test salaries are lower and fewer (42% of test posts show one, 92% in train).
 - **Known weaknesses (from error analysis):**
+  - Experience ranges ("1–3 years", hh.uz format) are read by their upper number, so many middle jobs
+    are called senior. First fix for v2 (read the lower number, as the label rule does); it must pass
+    the promotion gate.
   - Posts with no level word and no years (25% of posts) always get "middle", shown as a rough guess
     (F1 0.13 on such posts; logistic regression would get 0.58).
   - Ridge overestimates 40% of salaries by more than 30%. Junior posts often hide the salary, so the

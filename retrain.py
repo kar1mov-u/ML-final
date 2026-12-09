@@ -29,7 +29,8 @@ PROMOTION_LOG = ROOT / "docs" / "promotion_log.md"
 
 def feedback_rows(conn):
     """User corrections from the app, as extra training rows (text, level, salary_usd)."""
-    log = pd.read_sql("SELECT input, label FROM prediction_log WHERE label IS NOT NULL", conn)
+    log = pd.read_sql("SELECT input, label FROM prediction_log WHERE label IS NOT NULL"
+                      " AND model_version NOT LIKE 'roles%'", conn)      # not the CV role finder
     labels = [json.loads(x) for x in log["label"]]
     return pd.DataFrame({"text": log["input"],
                          "level": [lab.get("level") for lab in labels],

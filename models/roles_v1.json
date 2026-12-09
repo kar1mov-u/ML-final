@@ -1,0 +1,244 @@
+{
+  "version": "roles_v1",
+  "created": "2026-12-10T00:34:59+05:00",
+  "model": "logistic_regression",
+  "data": {
+    "train": 3041,
+    "test": 695,
+    "skills": 545,
+    "test_start": "2026-09-01",
+    "role_counts": {
+      "backend": 1184,
+      "frontend": 388,
+      "mobile": 294,
+      "project / product manager": 205,
+      "ui/ux design": 188,
+      "fullstack": 187,
+      "data / ml": 167,
+      "qa": 156,
+      "devops / sysadmin": 140,
+      "support": 49,
+      "1c": 34,
+      "business analyst": 32,
+      "security": 17
+    }
+  },
+  "cv": {
+    "dummy_most_frequent": {
+      "top3_acc": 0.5838,
+      "macro_f1": 0.0404
+    },
+    "smart_skill_vote": {
+      "top3_acc": 0.8692,
+      "macro_f1": 0.3884
+    },
+    "naive_bayes": {
+      "top3_acc": 0.8976,
+      "macro_f1": 0.54
+    },
+    "logistic_regression": {
+      "top3_acc": 0.9059,
+      "macro_f1": 0.624
+    },
+    "knn": {
+      "top3_acc": 0.8858,
+      "macro_f1": 0.5159
+    }
+  },
+  "top_skills": {
+    "1c": [
+      "1c",
+      "http",
+      "json",
+      "xml",
+      "sql",
+      "1c:enterprise",
+      "exchange",
+      "bitrix",
+      "excel",
+      "api",
+      "mssql",
+      "windows"
+    ],
+    "backend": [
+      "git",
+      "postgresql",
+      "python",
+      "docker",
+      "django",
+      "sql",
+      "mysql",
+      "api",
+      "oop",
+      "ci/cd",
+      "rest api",
+      "redis"
+    ],
+    "business analyst": [
+      "bpmn",
+      "jira",
+      "confluence",
+      "agile",
+      "uml",
+      "sql",
+      "figma",
+      "api",
+      "microservices",
+      "scrum",
+      "swagger",
+      "json"
+    ],
+    "data / ml": [
+      "python",
+      "sql",
+      "ai",
+      "machine learning",
+      "postgresql",
+      "git",
+      "etl",
+      "power bi",
+      "pytorch",
+      "docker",
+      "tensorflow",
+      "tableau"
+    ],
+    "devops / sysadmin": [
+      "linux",
+      "devops",
+      "docker",
+      "ci/cd",
+      "windows",
+      "kubernetes",
+      "python",
+      "ansible",
+      "bash",
+      "windows server",
+      "grafana",
+      "prometheus"
+    ],
+    "frontend": [
+      "javascript",
+      "react",
+      "css",
+      "typescript",
+      "git",
+      "html",
+      "rest api",
+      "redux",
+      "sass",
+      "vue.js",
+      "html5",
+      "next.js"
+    ],
+    "fullstack": [
+      "react",
+      "javascript",
+      "git",
+      "python",
+      "postgresql",
+      "css",
+      "typescript",
+      "php",
+      "docker",
+      "node.js",
+      "html",
+      "api"
+    ],
+    "mobile": [
+      "flutter",
+      "git",
+      "ios",
+      "android",
+      "dart",
+      "rest api",
+      "bloc",
+      "firebase",
+      "solid",
+      "mvvm",
+      "swift",
+      "restful api"
+    ],
+    "project / product manager": [
+      "agile",
+      "scrum",
+      "jira",
+      "kanban",
+      "trello",
+      "make",
+      "python",
+      "confluence",
+      "postgresql",
+      "notion",
+      "sql",
+      "api"
+    ],
+    "qa": [
+      "postman",
+      "jira",
+      "api",
+      "sql",
+      "android",
+      "selenium",
+      "ios",
+      "agile",
+      "git",
+      "scrum",
+      "python",
+      "swagger"
+    ],
+    "security": [
+      "windows",
+      "linux",
+      "vpn",
+      "firewall",
+      "tcp/ip",
+      "dns",
+      "unix",
+      "siem",
+      "http",
+      "exchange",
+      "kali linux",
+      "http/https"
+    ],
+    "support": [
+      "windows",
+      "linux",
+      "sql",
+      "excel",
+      "rest api",
+      "html",
+      "css",
+      "active directory",
+      "swagger",
+      "python",
+      "dns",
+      "jira"
+    ],
+    "ui/ux design": [
+      "figma",
+      "ui/ux",
+      "ux/ui",
+      "photoshop",
+      "sketch",
+      "illustrator",
+      "html",
+      "css",
+      "adobe xd",
+      "adobe photoshop",
+      "adobe illustrator",
+      "ios"
+    ]
+  },
+  "test": {
+    "vacancies": {
+      "rows": 695,
+      "top3_acc": 0.9209,
+      "macro_f1": 0.6803
+    },
+    "job_seekers": {
+      "rows": 1900,
+      "top3_acc": 0.9295,
+      "macro_f1": 0.5314
+    }
+  }
+}

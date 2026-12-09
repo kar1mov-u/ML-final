@@ -2,30 +2,51 @@
 Paste an IT job vacancy from Uzbekistan (in English) and get its level (junior / middle / senior) and an estimated
 monthly salary, plus a weekly view of the skills employers ask for. Built for students and the career centre.
 
-Live link: https://web-production-64885b5b.up.railway.app  (also `/dashboard`, `/monitor`)
+Live link: https://web-production-64885b5b.up.railway.app  (also `/cv`, `/dashboard`, `/monitor`)
+
+**CV role finder** (`/cv`): paste a CV and get the skills we recognise, the 3 IT roles they fit best,
+and the skills employers often ask for in those roles. The CV text is not stored.
 
 ## Result
-Cross-validation on the training part (5 time-ordered folds; the test set is untouched until v1).
-All models are course models on TF-IDF word features, each one scikit-learn `Pipeline`.
+All models are course models in one scikit-learn `Pipeline` each, trained on the English text of
+the posts. Model choice = cross-validation on the training part (5 time-ordered folds, before
+2026-09-01); the test set was scored once, at the v1 release.
+
+**Level and salary** (CV on train)
 
 | Model | Level macro F1 | Salary MAE (USD) |
 |---|---|---|
 | Dummy (most frequent level / median salary) | 0.24 | 711 |
-| Smart baseline (keyword rule / title-keyword median) | **0.75** | 698 |
-| Naive Bayes | 0.35 | – |
-| Logistic Regression | 0.57 | – |
-| Linear Regression | – | 610 |
-| Ridge (linear regression with a penalty) | – | **571** |
-| kNN | – | 622 |
-| Decision Tree | – | 655 |
+| Smart baseline (keyword rule / title-keyword median) | 0.76 | 711 |
+| Keyword rule, experience ranges fixed (v2) | **0.80** | – |
+| Naive Bayes | 0.30 | – |
+| Logistic Regression (C=30) | 0.72 | – |
+| Linear Regression | – | 595 |
+| Ridge (linear regression with a penalty) | – | **567** |
+| kNN / Decision Tree | – | 605 / 666 |
 
-- **Salary:** Ridge beats both baselines (571 vs 698 USD). The app shows "about $X; half of similar
-  jobs pay between ..." (the middle 50% of real salaries around the estimate in CV).
-- **Level:** the keyword rule wins overall. That is expected: the level label itself comes from the
-  level word or the years of experience written in the post, so reading them is hard to beat. Where the
-  post states neither, Logistic Regression is far better than the rule (macro F1 0.59 vs 0.18). The app
-  says "stated in the post" or "rough guess" accordingly.
-- Live now: `model_v0` (the two smart baselines). Live metric: after the v1 release.
+- **v1** (keyword rule + Ridge), test set scored once: level F1 0.60, salary MAE $496. Level fell
+  because the test period is 71% hh.uz posts, whose "1–3 years" the rule read as senior
+  (`docs/model_card_v1.md`).
+- **Promotion gate** (same 81 posts collected after the v1 data, `docs/promotion_log.md`):
+
+  | | Level model | Level F1 | Salary MAE |
+  |---|---|---|---|
+  | v1 | keyword rule | 0.59 | $369 |
+  | v2 | keyword rule, ranges fixed | 0.75 | $318 |
+  | **v3 (live)** | **Logistic Regression** | **0.85** | **$314** |
+
+**CV role finder** (`roles_v1`, `docs/model_card_roles_v1.md`)
+
+| Model | CV top-3 accuracy | CV macro F1 |
+|---|---|---|
+| Dummy (most frequent role) | 0.58 | 0.04 |
+| Smart: each skill votes for its roles | 0.87 | 0.39 |
+| Naive Bayes / kNN | 0.90 / 0.89 | 0.54 / 0.52 |
+| **Logistic Regression (released)** | **0.91** | **0.62** |
+
+Test, scored once: vacancies from 2026-09-01 top-3 accuracy 0.92; **1,900 real job seekers** (trained
+on job ads only) 0.93.
 
 ## Architecture
 ```
@@ -57,10 +78,11 @@ hh.uz vacancies  ──┘         │
 | `jobtracker/config.py`, `db.py` | settings, database tables |
 | `jobtracker/telegram.py`, `hh.py` | the two collectors (polite: delay, honest User-Agent, stop if blocked) |
 | `jobtracker/clean.py` | personal-data removal, salary removal (leakage guard), reposts, salary → USD |
-| `jobtracker/llm.py` | the Gemini extraction and its label rules |
+| `jobtracker/llm.py` | the Gemini extraction and its label rules (also: English translation, job seekers' roles) |
+| `jobtracker/roles.py` | CV role finder: role label rule, skill finder, role models, `roles_vN` files |
 | `jobtracker/data.py` | loading, the date split, the metrics |
 | `jobtracker/models.py` | the models (baselines + course models) and saving/loading versions |
-| `jobtracker/service.py` | what the app does: input checks, prediction, log, feedback, dashboard, monitoring |
+| `jobtracker/service.py` | what the app does: input checks, prediction, log, feedback, dashboard, monitoring, CV role finder |
 | `notebooks/eda.ipynb` | data exploration, level reading-vs-predicting, learning curve, 20 worst errors, label check |
 
 ## Data
@@ -84,6 +106,8 @@ python extract.py --translate      # English text for the models (resumable)
 python -m pytest                   # checks
 python train.py --cv-only          # compare models (CV on train only)
 python train.py                    # save the best as models/model_vN.joblib + .json
+python extract.py --seeker-roles   # CV role finder: the role each job seeker wants (its test set)
+python train.py --roles --cv-only  # CV role finder: compare role models (CV on train only)
 python app.py                      # http://127.0.0.1:8000
 ```
 Templates the course asks for: `docs/experiment_log.md`, `docs/error_analysis_*.md`, `docs/decision_note.md`,

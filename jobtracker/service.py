@@ -5,6 +5,7 @@
 3. log_prediction()  one row per request in prediction_log; check/save_feedback() = user labels
 4. market_stats()    numbers for the weekly dashboard (counts and medians, no model)
 5. usage(), live_metric()   numbers for the monitoring page
+6. RoleFinder, log_roles()  the CV role finder: skills in a CV -> top 3 IT roles (roles.py)
 No LLM here: the saved scikit-learn pipelines read the raw text directly.
 """
 import json
@@ -16,6 +17,7 @@ import pandas as pd
 from jobtracker.clean import MAX_USD, MIN_USD, is_english, scrub_pii
 from jobtracker.data import LEVELS, evaluate, load_vacancies, week_start
 from jobtracker.db import tashkent_now
+from jobtracker.roles import ROLES, load_roles, top_roles
 from jobtracker.models import (KeywordLevelRule, clean_texts, level_from_years, level_word,
                                live_version, load, years_required)
 
@@ -169,10 +171,14 @@ def market_stats(conn):
 # --- 5. monitoring -----------------------------------------------------------------------------
 
 def usage(conn, days=30):
-    """Predictions per day, how many got a user correction, and inputs unlike our data."""
-    log = pd.read_sql("SELECT time, input, label FROM prediction_log", conn)
+    """Predictions per day, how many got a user correction, and inputs unlike our data.
+    The CV role finder's rows are counted apart (cvs, cv_labelled)."""
+    cvs, cv_labelled = conn.execute("SELECT count(*), count(label) FROM prediction_log"
+                                    " WHERE model_version LIKE 'roles%'").fetchone()
+    log = pd.read_sql("SELECT time, input, label FROM prediction_log"
+                      " WHERE model_version NOT LIKE 'roles%'", conn)   # CV role finder: own counts
     if log.empty:
-        return {"total": 0, "per_day": [], "labelled": 0, "odd": {}}
+        return {"total": 0, "per_day": [], "labelled": 0, "odd": {}, "cvs": cvs, "cv_labelled": cv_labelled}
     per_day = log["time"].str[:10].value_counts().sort_index().tail(days)   # Tashkent days
     texts = log["input"]
     odd = {
@@ -181,7 +187,7 @@ def usage(conn, days=30):
         f"very long (cut to {LOGGED_CHARS} chars)": int((texts.str.len() >= LOGGED_CHARS).sum()),
     }
     return {"total": len(log), "per_day": list(per_day.items()),
-            "labelled": int(log["label"].notna().sum()), "odd": odd}
+            "labelled": int(log["label"].notna().sum()), "odd": odd, "cvs": cvs, "cv_labelled": cv_labelled}
 
 
 def live_metric(conn, predictor, created):
@@ -195,3 +201,63 @@ def live_metric(conn, predictor, created):
         rows.append({"week": start.strftime("%d %b %Y"), "posts": len(week),
                      "level_f1": s["level_macro_f1"], "salary_mae": s["salary_mae"]})
     return rows
+
+
+# --- 6. CV role finder (roles.py) --------------------------------------------------------------
+
+MAX_CV_CHARS = 20000
+MIN_SKILLS = 2        # fewer skills than this: too little to suggest a role
+
+
+def check_cv(text, skills):
+    """An error message, or None. `skills` = the skills found in the text."""
+    if not isinstance(text, str):
+        return "Please send your CV as text."
+    if not text.strip():
+        return "The text is empty. Paste your CV, or at least your skills."
+    if len(text) > MAX_CV_CHARS:
+        return f"The text is too long (max {MAX_CV_CHARS:,} characters). Paste the CV text only."
+    if len(skills) < MIN_SKILLS:
+        return (f"We found {len(skills)} known skill(s) in the text. Paste a CV that lists your "
+                "skills and tools (e.g. Python, React, Docker, Figma, SQL).")
+    return None
+
+
+class RoleFinder:
+    """The newest role model (models/roles_vN), loaded once."""
+
+    def __init__(self, version=None):
+        self.pipe, self.meta = load_roles(version)
+        self.version = self.meta["version"]                  # e.g. "roles_v1"
+        self.finder = self.pipe.named_steps["skills"]
+
+    def find(self, text):
+        """Skills found, top 3 roles with probability, and per role the skills employers often ask
+        for that the CV does not mention (from training vacancies, no model)."""
+        skills = self.finder.find(text)
+        error = check_cv(text, skills)
+        if error:
+            return {"error": error}
+        found = set(skills)
+        suggestions = [{"role": role, "probability": round(p, 2),
+                        "missing": [s for s in self.meta["top_skills"].get(role, []) if s not in found][:5]}
+                       for role, p in top_roles(self.pipe, [text])[0]]
+        return {"skills": skills, "roles": suggestions, "model_version": self.version}
+
+
+def log_roles(conn, result):
+    """One row per CV, WITHOUT the CV text (it holds names and contacts): only the skills found."""
+    cur = conn.execute(
+        "INSERT INTO prediction_log (time, input, prediction, confidence, model_version)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (tashkent_now(), "skills: " + ", ".join(result["skills"]),
+         json.dumps([[r["role"], r["probability"]] for r in result["roles"]]),
+         result["roles"][0]["probability"], result["model_version"]))
+    conn.commit()
+    return cur.lastrowid
+
+
+def check_role_feedback(role):
+    if role not in ROLES:
+        return "Choose one of the roles in the list.", None
+    return None, {"role": role}

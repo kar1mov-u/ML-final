@@ -3,6 +3,8 @@
     python train.py --cv-only            # compare all models with cross-validation, save nothing
     python train.py                      # save the best as the next version (models/model_vN.*)
     python train.py --version v1 --final # RELEASE ONLY: also scores the test set, once
+    python train.py --roles --cv-only    # CV role finder: compare the role models (roles.py)
+    python train.py --roles --final      # role finder release: models/roles_vN.*, test sets once
     python train.py --cv-only --original # experiment: the same on the original (untranslated) text
 
 1. load the unique IT vacancies (English translations); split by date (train: before TEST_START, test: after)
@@ -13,12 +15,13 @@
    --final works only once.
 """
 import argparse
+from collections import Counter
 
 import numpy as np
 from sklearn.base import clone
 from sklearn.model_selection import TimeSeriesSplit, cross_validate
 
-from jobtracker import models
+from jobtracker import models, roles
 from jobtracker.config import PROMPT_VERSION, TEST_START
 from jobtracker.data import (LEVEL_SCORING, SALARY_SCORING, evaluate, level_rows, load_vacancies,
                              salary_rows)
@@ -47,6 +50,65 @@ def salary_spread(pipe, X, y):
     return [round(float(low), 3), round(float(high), 3)]
 
 
+def train_roles(args):
+    """The CV role finder (roles.py): same steps as the level/salary models, own files roles_vN."""
+    import json
+    from sklearn.metrics import f1_score
+
+    def top3(est, X, y):
+        return roles.top3_accuracy(est, X, y)
+
+    def macro(est, X, y):
+        return f1_score(y, est.predict(X), average="macro", zero_division=0)
+
+    scoring = {"top3_acc": top3, "macro_f1": macro}
+    if args.final and any(json.loads(p.read_text()).get("test") for p in models.MODELS_DIR.glob("roles_v*.json")):
+        raise SystemExit("The role test sets were already used. They may be used only once.")
+
+    conn = connect()
+    df = roles.role_rows(load_vacancies(conn))
+    train, test = df[df["split"] == "train"], df[df["split"] == "test"]
+    vocab = roles.skill_vocabulary(train["skills"].map(lambda s: json.loads(s or "[]")))
+    print(f"{len(df)} vacancies with a role: {len(train)} train / {len(test)} test; "
+          f"{len(vocab)} skills in the skill list")
+    results = cross_validate_all(roles.role_candidates(vocab), train["text"], train["role"], scoring)
+    print_table("ROLES (top-3 accuracy and macro F1, higher is better)", results)
+    if args.cv_only:
+        return
+
+    name = args.level or max(results, key=lambda n: (results[n]["top3_acc"], results[n]["macro_f1"]))
+    pipe = roles.role_candidates(vocab)[name].fit(train["text"], train["role"])
+    finder = pipe.named_steps["skills"]
+    # the skills employers ask for most in each role ("you could add ..."), from train vacancies
+    top_skills = {r: [s for s, _ in Counter(sk for t in g["text"] for sk in finder.find(t)).most_common(12)]
+                  for r, g in train.groupby("role")}
+    test_scores = None
+    if args.final:
+        # score only what the app would answer: texts with at least MIN_SKILLS known skills
+        from jobtracker.service import MIN_SKILLS
+        answerable = lambda d: d[[len(finder.find(t)) >= MIN_SKILLS for t in d["text"]]]
+        all_seekers = roles.load_seekers(conn)
+        seekers, all_test, test = answerable(all_seekers), test, answerable(test)
+        print(f"left out (fewer than {MIN_SKILLS} skills, the app refuses them): "
+              f"{len(all_test) - len(test)} test vacancies, {len(all_seekers) - len(seekers)} job seekers")
+        test_scores = {
+            "vacancies": {"rows": len(test), "top3_acc": round(top3(pipe, test["text"], test["role"]), 4),
+                          "macro_f1": round(macro(pipe, test["text"], test["role"]), 4)},
+            "job_seekers": {"rows": len(seekers),
+                            "top3_acc": round(top3(pipe, seekers["text"], seekers["role"]), 4),
+                            "macro_f1": round(macro(pipe, seekers["text"], seekers["role"]), 4)},
+        }
+        print(f"TEST (computed once): {test_scores}")
+    version = roles.next_role_version()
+    roles.save_roles(version, pipe, {
+        "created": tashkent_now(), "model": name,
+        "data": {"train": len(train), "test": len(test), "skills": len(vocab), "test_start": TEST_START,
+                 "role_counts": train["role"].value_counts().to_dict()},
+        "cv": results, "top_skills": top_skills, "test": test_scores,
+    })
+    print(f"saving roles_{version}: {name} -> models/roles_{version}.joblib and .json")
+
+
 def print_table(title, results):
     metrics = list(next(iter(results.values())))
     print(f"\n{title}\n  {'model':24}" + "".join(f"{m:>10}" for m in metrics))
@@ -62,9 +124,12 @@ def main(argv=None):
     parser.add_argument("--salary", help="salary model to save (default: lowest MAE)")
     parser.add_argument("--final", action="store_true", help="score the test set (release only)")
     parser.add_argument("--cv-only", action="store_true", help="compare models, save nothing")
+    parser.add_argument("--roles", action="store_true", help="train the CV role finder instead")
     parser.add_argument("--original", action="store_true",
                         help="train on the original text instead of the English translations")
     args = parser.parse_args(argv)
+    if args.roles:
+        return train_roles(args)
 
     version = args.version or models.next_version()
     if models.exists(version):

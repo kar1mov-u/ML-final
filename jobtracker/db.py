@@ -6,7 +6,10 @@ Tables
 - prediction_log  one row per prediction served by the app (handbook minimum columns)
 - hh_meta         hh.uz's own structured fields for hh vacancies (salary, experience, skills)
 - hh_skipped      hh.uz vacancy ids we checked and rejected as non-IT (never fetched again)
-- translations    English translation of each IT vacancy (Gemini, offline; experiment, see llm.py)
+- translations    English translation of each IT vacancy (Gemini, offline; the models read it)
+- seeker_posts    job seekers' posts (UstozShogird): skills + wanted role + goal, no personal data
+- seeker_roles    the role each seeker asks for, mapped to our 12 roles (Gemini, offline):
+                  the CV-like test set of the role finder (roles.py)
 """
 import sqlite3
 from datetime import datetime, timezone
@@ -78,6 +81,24 @@ CREATE TABLE IF NOT EXISTS translations (
     llm_model       TEXT NOT NULL,
     prompt_version  TEXT NOT NULL,
     translated_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS seeker_posts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel       TEXT NOT NULL,
+    msg_id        INTEGER NOT NULL,
+    posted_at     TEXT NOT NULL,             -- ISO time, UTC
+    text          TEXT NOT NULL,             -- skills + profession + goal, PII-scrubbed
+    collected_at  TEXT NOT NULL,
+    UNIQUE (channel, msg_id)
+);
+
+CREATE TABLE IF NOT EXISTS seeker_roles (
+    seeker_id       INTEGER PRIMARY KEY REFERENCES seeker_posts(id),
+    role            TEXT NOT NULL,           -- one of roles.ROLES, or "other" / "none"
+    llm_model       TEXT NOT NULL,
+    prompt_version  TEXT NOT NULL,
+    labelled_at     TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS hh_skipped (

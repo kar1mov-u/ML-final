@@ -247,7 +247,7 @@ def sync_from_repo():
     if MODELS_DIR.resolve() == REPO_MODELS_DIR.resolve():
         return
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    for src in REPO_MODELS_DIR.glob("model_v*"):
+    for src in [*REPO_MODELS_DIR.glob("model_v*"), *REPO_MODELS_DIR.glob("roles_v*")]:
         if not (MODELS_DIR / src.name).exists():
             shutil.copy2(src, MODELS_DIR / src.name)
     repo_live = REPO_MODELS_DIR / "LIVE"

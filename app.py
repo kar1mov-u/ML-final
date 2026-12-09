@@ -9,6 +9,9 @@ Routes
     GET  /monitor      monitoring: predictions per day, live metric per new week, odd inputs
     POST /             form submit -> result on the page
     POST /feedback     the user corrects a prediction -> stored as its label
+    GET  /cv           CV role finder: paste a CV -> skills found, top 3 IT roles, skills to add
+    POST /cv           form submit (the CV text is NOT stored, only the skills found)
+    POST /cv/feedback  "my real role is ..." -> stored as the label of that CV's prediction
     POST /api/predict  JSON {"text": "..."} -> JSON result (for testing / other clients)
     GET  /health       "ok" + model version (for uptime checks)
 Every successful prediction is written to the prediction_log table.
@@ -20,8 +23,10 @@ from flask import Flask, jsonify, render_template, request
 import weekly
 from jobtracker.db import connect
 from jobtracker.models import live_version, released, sync_from_repo
-from jobtracker.service import (Predictor, check_feedback, check_input, live_metric, log_prediction,
-                                market_stats, save_feedback, usage)
+from jobtracker.roles import ROLES
+from jobtracker.service import (Predictor, RoleFinder, check_feedback, check_input, check_role_feedback,
+                                live_metric, log_prediction, log_roles, market_stats, save_feedback,
+                                usage)
 
 app = Flask(__name__)
 sync_from_repo()                 # Railway: models live on the volume (no-op on a laptop)
@@ -76,6 +81,50 @@ def feedback():
     message = error or "Thank you! Your correction was saved and will help the next model."
     return render_template("index.html", text="", result=None, version=get_predictor().version,
                            message=message)
+
+
+_role_finder = None
+
+
+def get_role_finder():
+    """The newest role model, loaded on first use (None if there is none yet)."""
+    global _role_finder
+    if _role_finder is None:
+        try:
+            _role_finder = RoleFinder()
+        except FileNotFoundError:
+            return None
+    return _role_finder
+
+
+def cv_page(**kw):
+    finder = get_role_finder()
+    return render_template("cv.html", roles=ROLES, version=finder.version if finder else None, **kw)
+
+
+@app.route("/cv", methods=["GET", "POST"])
+def cv():
+    finder = get_role_finder()
+    if request.method == "GET" or finder is None:
+        return cv_page(result=None)
+    result = finder.find(request.form.get("text", ""))
+    if "error" not in result:
+        conn = connect()
+        result["id"] = log_roles(conn, result)
+        conn.close()
+    return cv_page(result=result)
+
+
+@app.post("/cv/feedback")
+def cv_feedback():
+    error, label = check_role_feedback(request.form.get("role"))
+    if not error:
+        conn = connect()
+        saved = save_feedback(conn, request.form.get("id", type=int), label)
+        conn.close()
+        error = None if saved else "That prediction was not found."
+    return cv_page(result=None, message=error or "Thank you! Your answer was saved and will help "
+                                                  "the next model.")
 
 
 @app.get("/dashboard")

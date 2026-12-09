@@ -39,7 +39,8 @@
   </table>
 
   <h2>Usage</h2>
-  <p>{{ usage.total }} predictions in total; {{ usage.labelled }} with a user correction (label).</p>
+  <p>{{ usage.total }} predictions in total; {{ usage.labelled }} with a user correction (label).
+     CV role finder: {{ usage.cvs }} CVs; {{ usage.cv_labelled }} with the user's real role (label).</p>
   <table>
     <tr><th>Day (Tashkent)</th><th>Predictions</th></tr>
     {% for day, n in usage.per_day %}<tr><td>{{ day }}</td><td>{{ n }}</td></tr>{% endfor %}

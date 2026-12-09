@@ -42,7 +42,8 @@ EXTRACT_MODEL = os.getenv("EXTRACT_MODEL", "gemini-3.5-flash-lite")
 # Used for a request when the main model answers "overloaded" (HTTP 503) twice. Empty = off.
 FALLBACK_MODEL = os.getenv("FALLBACK_MODEL", "gemini-3.1-flash-lite")
 PROMPT_VERSION = "v2"   # v2: "no experience" -> years 0; level rule applied in code
-TRANSLATE_VERSION = "t1"   # English translation prompt (experiment: one language for the model)
+TRANSLATE_VERSION = "t1"   # English translation prompt (the models read English text)
+SEEKER_ROLE_VERSION = "r1"  # prompt that maps a job seeker's stated role to our 12 roles
 
 # --- Train / test split (fixed on day one, 2026-11-18; never move it) -----------------------
 # Posts published on or after this date form the TEST set. It is used once, at release (v1).

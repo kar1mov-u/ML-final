@@ -15,10 +15,13 @@ of phone numbers, e-mails, @usernames, links and names.
 
 The LLM is a DATA-CLEANING step only: it never makes the prediction users see.
 
-Translation (experiment, `python extract.py --translate`): the same machinery translates every IT
-vacancy into English and stores it in the `translations` table, so a model can be trained on one
-language (`python train.py --english`). This also happens offline only; an English-only app would
-ask users for English text instead of calling Gemini.
+Translation (`python extract.py --translate`): the same machinery translates every IT vacancy into
+English (`translations` table); the models are trained on that English text. Offline only: the app
+asks users for English text instead of calling Gemini.
+
+Seeker roles (`python extract.py --seeker-roles`): maps the role each job seeker asks for to one of
+our 12 roles (`seeker_roles` table): the CV-like test set of the role finder. Gemini sees only the
+role and goal lines, never the skills line, because the skills are the model's input.
 """
 import json
 import time
@@ -34,7 +37,8 @@ import re
 from pydantic import BaseModel, Field, ValidationError
 
 from jobtracker.clean import to_usd_month
-from jobtracker.config import EXTRACT_MODEL, FALLBACK_MODEL, PROMPT_VERSION, TRANSLATE_VERSION
+from jobtracker.config import (EXTRACT_MODEL, FALLBACK_MODEL, PROMPT_VERSION, SEEKER_ROLE_VERSION,
+                               TRANSLATE_VERSION)
 from jobtracker.db import utc_now
 
 
@@ -128,6 +132,51 @@ Posts are in Uzbek (Latin or Cyrillic), Russian, English or a mix of them.
 - Keep placeholders such as [phone], [email], [link], [contact], [name] unchanged.
 - The answer must be in English: never copy the Russian or Uzbek text. Only a post that is
   already fully in English is returned as it is."""
+
+
+SeekerRoleName = Literal["1c", "backend", "business analyst", "data / ml", "devops / sysadmin",
+                         "frontend", "fullstack", "mobile", "project / product manager", "qa",
+                         "security", "support", "ui/ux design", "other", "none"]
+
+
+class SeekerRole(BaseModel):
+    """One item of the seeker-role answer."""
+    post_id: int
+    role: SeekerRoleName
+
+
+SEEKER_ROLE_PROMPT = """You read short posts by job seekers in Uzbekistan (Uzbek, Russian or English).
+Each post gives the job the person wants and their goal. Map the WANTED JOB to exactly one role:
+1c (1C programmer), backend (server-side developer: Python, Java, PHP, Go, Node.js, .NET...),
+business analyst (business / system analyst), data / ml (data analyst, data scientist, data engineer,
+ML / AI engineer), devops / sysadmin (DevOps, system or network administrator, cloud), frontend,
+fullstack, mobile (Android, iOS, Flutter, React Native), project / product manager, qa (tester),
+security, support (technical support, helpdesk), ui/ux design.
+- Use only what the post says about the wanted job or the person's profession.
+  "dasturchi" = developer, "dizayner" = designer, "tizim administratori" = system administrator.
+- A general "developer" or "programmer" with no hint of front/back/mobile -> backend.
+- "other" = a real job outside this list (teacher, mentor, SMM, sales, video editor...).
+- "none" = the post names no job at all (only "any job", "remote work", a student's wish to grow)."""
+
+SEEKER_ROLE_CONFIG = types.GenerateContentConfig(
+    system_instruction=SEEKER_ROLE_PROMPT, response_mime_type="application/json",
+    response_schema=list[SeekerRole], temperature=0)
+
+
+def pending_seekers(conn, limit: Optional[int] = None):
+    """Seeker posts without a role yet. Only the role and goal lines are sent (not the skills)."""
+    rows = conn.execute("""SELECT s.id, s.text FROM seeker_posts s
+                           LEFT JOIN seeker_roles r ON r.seeker_id = s.id
+                           WHERE r.seeker_id IS NULL ORDER BY s.posted_at"""
+                        + (f" LIMIT {int(limit)}" if limit else "")).fetchall()
+    return [{"id": r["id"], "text": "\n".join(r["text"].split("\n")[1:]) or "(no text)"} for r in rows]
+
+
+def save_seeker_role(conn, ans: SeekerRole, model: str) -> bool:
+    conn.execute("INSERT OR REPLACE INTO seeker_roles (seeker_id, role, llm_model, prompt_version,"
+                 " labelled_at) VALUES (?,?,?,?,?)",
+                 (ans.post_id, ans.role, model, SEEKER_ROLE_VERSION, utc_now()))
+    return True
 
 
 # ==========================================================================================
@@ -244,6 +293,8 @@ class Task:
 EXTRACT = Task("Extract the fields for each of the {n} posts below.", PostExtraction, CONFIG, save)
 TRANSLATE = Task("Translate each of the {n} posts below into English.", PostTranslation,
                  TRANSLATE_CONFIG, save_translation)
+SEEKER_ROLES = Task("Map the wanted job of each of the {n} job seekers below to one role.", SeekerRole,
+                    SEEKER_ROLE_CONFIG, save_seeker_role)
 
 
 def _call(client, model: str, rows, task: Task, retries: int = MAX_RETRIES) -> list:
@@ -308,6 +359,13 @@ def translate(conn, limit: Optional[int] = None, model: str = EXTRACT_MODEL,
               per_request: int = POSTS_PER_REQUEST, rpm: int = 10) -> dict:
     """Translate all pending IT vacancies into English (into `translations`)."""
     return run(conn, pending_translations(conn, limit), TRANSLATE, model, per_request, rpm)
+
+
+def seeker_roles(conn, limit: Optional[int] = None, model: str = EXTRACT_MODEL,
+                 per_request: int = 25, rpm: int = 10) -> dict:
+    """Map every pending job seeker's wanted role to our roles (into `seeker_roles`).
+    The posts are short, so 25 go in one request."""
+    return run(conn, pending_seekers(conn, limit), SEEKER_ROLES, model, per_request, rpm)
 
 
 def run(conn, rows, task: Task, model: str, per_request: int, rpm: int) -> dict:

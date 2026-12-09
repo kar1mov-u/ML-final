@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Which IT roles fit my CV?</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 16px; color: #1f2328; background: #fff; }
+    h1 { font-size: 1.5rem; margin-bottom: 4px; }
+    .sub { color: #57606a; margin-top: 0; }
+    a { color: #1f6feb; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 220px; padding: 10px; font: inherit; border: 1px solid #d0d7de; border-radius: 8px; }
+    button { margin-top: 10px; padding: 10px 20px; font: inherit; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
+    .examples { margin: 8px 0; font-size: .9rem; color: #57606a; }
+    .examples button { margin: 4px 4px 0 0; padding: 6px 10px; background: #f6f8fa; color: #1f2328; border: 1px solid #d0d7de; }
+    .card { margin-top: 18px; padding: 14px 16px; border-radius: 8px; background: #f6f8fa; }
+    .error { background: #ffebe9; color: #82071e; }
+    .label { color: #57606a; font-size: .9rem; margin-top: 10px; }
+    .skill { display: inline-block; margin: 3px 4px 0 0; padding: 2px 8px; border-radius: 10px; background: #ddf4ff; color: #0550ae; font-size: .85rem; }
+    .role { margin-top: 12px; }
+    .role .name { font-size: 1.2rem; font-weight: 600; text-transform: capitalize; }
+    .bar { height: 8px; border-radius: 4px; background: #d0d7de; margin: 4px 0; }
+    .bar div { height: 8px; border-radius: 4px; background: #1f6feb; }
+    .missing { font-size: .9rem; color: #57606a; }
+    .feedback { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d0d7de; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .feedback div { width: 100%; }
+    .feedback select { min-width: 220px; padding: 8px; font: inherit; border: 1px solid #d0d7de; border-radius: 6px; }
+    .feedback button { margin-top: 0; }
+    .note { margin-top: 24px; font-size: .85rem; color: #57606a; }
+  </style>
+</head>
+<body>
+  <h1>Which IT roles fit my CV?</h1>
+  <p class="sub">Paste your CV (or just your skills). We find the skills we know from IT vacancies in
+    Uzbekistan and suggest the roles they fit. · <a href="/">Level &amp; salary of a vacancy</a></p>
+
+  {% if not version %}
+    <div class="card error">The role model is not ready yet.</div>
+  {% else %}
+  <form method="post" action="/cv" id="cv">
+    <textarea name="text" id="text" placeholder="Paste your CV: experience, projects, skills, tools…"></textarea>
+    <div class="examples">No CV at hand? Try one:
+      <button type="button" data-example="Skills: Python, Django, Django REST Framework, PostgreSQL, Redis, Celery, Docker, Git. Built a REST API for an online shop and a Telegram bot with Aiogram.">Python</button>
+      <button type="button" data-example="Skills: HTML, CSS, JavaScript, TypeScript, React, Redux, Next.js, Tailwind, Git, Figma. Made landing pages and an admin panel.">Frontend</button>
+      <button type="button" data-example="Experience: Excel, SQL, Power BI, Python, Pandas, statistics. Built sales dashboards and weekly reports.">Data</button>
+    </div>
+    <button type="submit">Find roles</button>
+  </form>
+  {% endif %}
+
+  {% if message %}<div class="card">{{ message }}</div>{% endif %}
+
+  {% if result %}
+    {% if result.error %}
+      <div class="card error">{{ result.error }}</div>
+    {% else %}
+      <div class="card">
+        <div class="label">Skills we found ({{ result.skills | length }})</div>
+        {% for s in result.skills %}<span class="skill">{{ s }}</span>{% endfor %}
+
+        <div class="label">Roles that fit these skills</div>
+        {% for r in result.roles %}
+          <div class="role">
+            <span class="name">{{ loop.index }}. {{ r.role }}</span> — {{ (r.probability * 100) | round | int }}%
+            <div class="bar"><div style="width: {{ (r.probability * 100) | round | int }}%"></div></div>
+            {% if r.missing %}<div class="missing">Often asked for in {{ r.role }} jobs: {{ r.missing | join(", ") }}</div>{% endif %}
+          </div>
+        {% endfor %}
+
+        <form method="post" action="/cv/feedback" class="feedback">
+          <div><b>Which role do you actually do or want?</b> (optional, helps the next model)</div>
+          <input type="hidden" name="id" value="{{ result.id }}">
+          <select name="role">
+            <option value="">my real role…</option>
+            {% for r in roles %}<option>{{ r }}</option>{% endfor %}
+          </select>
+          <button type="submit">Send</button>
+        </form>
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <p class="note">
+    Model version: <b>{{ version or "none" }}</b>. Suggestions come from about 3,000 IT vacancies posted in
+    Uzbekistan (Telegram channels and hh.uz), not from your personal data.<br>
+    <b>What we log:</b> the time, the list of skills we found, and the roles we suggested. <b>Your CV text is
+    not stored.</b> If you tell us your real role, it is stored with that suggestion and used as a label
+    for the next model.
+  </p>
+
+  <script>
+    document.querySelectorAll("[data-example]").forEach(b =>
+      b.addEventListener("click", () => { document.getElementById("text").value = b.dataset.example; }));
+  </script>
+</body>
+</html>

@@ -154,7 +154,8 @@ def level_candidates():
         "smart_keyword_rule": make(KeywordLevelRule()),
         "keyword_rule_ranges": make(KeywordLevelRule(lowest_in_range=True)),   # v2 candidate
         "naive_bayes": make(MultinomialNB(alpha=0.5), tfidf()),
-        "logistic_regression": make(LogisticRegression(max_iter=3000, class_weight="balanced"),
+        # C=30 chosen by CV on train (log row 45): weaker regularisation lets strong words count
+        "logistic_regression": make(LogisticRegression(C=30, max_iter=5000, class_weight="balanced"),
                                     tfidf()),
     }
 

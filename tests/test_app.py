@@ -89,3 +89,11 @@ def test_sync_copies_new_models_and_newer_live(tmp_path, monkeypatch):
     (volume / "LIVE").write_text("v2\n")                        # promoted on the server
     models.sync_from_repo()
     assert (volume / "LIVE").read_text().strip() == "v2"        # stays
+
+
+def test_estimate_form_works_after_feedback():
+    """Bug 2026-12-09: after sending feedback the page is /feedback, and the estimate form (no
+    action) posted the next vacancy to /feedback. It must always post to /."""
+    client = app.app.test_client()
+    page = client.post("/feedback", data={}).get_data(as_text=True)   # error path: nothing saved
+    assert '<form method="post" action="/" id="estimate">' in page

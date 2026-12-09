@@ -16,7 +16,8 @@ import pandas as pd
 from jobtracker.clean import MAX_USD, MIN_USD, is_english, scrub_pii
 from jobtracker.data import LEVELS, evaluate, load_vacancies, week_start
 from jobtracker.db import tashkent_now
-from jobtracker.models import clean_texts, level_word, live_version, load, years_required
+from jobtracker.models import (KeywordLevelRule, clean_texts, level_from_years, level_word,
+                               live_version, load, years_required)
 
 MIN_WORDS = 15        # only 2 of 4,375 real IT vacancies are shorter
 MAX_CHARS = 6000
@@ -45,18 +46,20 @@ def check_input(text):
 
 # --- 2. prediction -----------------------------------------------------------------------------
 
-def level_reason(text, lowest_in_range=False):
-    """Why the level is what it is, in plain words. The level label comes from the level word or
-    the years of experience in the post, so we say when the post states it and when it is a guess."""
+def level_reason(text, lowest_in_range=True):
+    """What the post itself says about the level: (stated / guess, reason in plain words, the
+    level our label rule reads from the post or None). The level label comes from the level word
+    or the years of experience in the post, so we say when the post states it."""
     clean = clean_texts([text])[0]
-    if level_word(clean):
-        return "stated", "the post names the level"
+    word = level_word(clean)
+    if word:
+        return "stated", f"the post names the level ({word})", word
     years = years_required(clean, lowest_in_range)
     if years is not None:
-        return "stated", (f"the post asks for {years:g}+ years of experience "
-                          "(under 1 year = junior, 1–3 = middle, 3+ = senior)")
+        return "stated", (f"the post asks for {years:g}+ years of experience (under 1 year = "
+                          "junior, 1 to under 3 = middle, 3 or more = senior)"), level_from_years(years)
     return "guess", ("the post states no level or experience, so this is a rough guess "
-                     "from the rest of the text")
+                     "from the rest of the text"), None
 
 
 class Predictor:
@@ -68,7 +71,15 @@ class Predictor:
         self.level_model, self.salary_model = models["level"], models["salary"]
 
     def predict(self, text):
-        source, reason = level_reason(text, getattr(self.level_model[-1], "lowest_in_range", False))
+        # v1's rule read "1–3 years" as 3 (frozen as released); every other model is explained
+        # with the label rule's reading (the lower number)
+        rule = self.level_model[-1]
+        lowest = getattr(rule, "lowest_in_range", not isinstance(rule, KeywordLevelRule))
+        source, reason, stated = level_reason(text, lowest)
+        level = str(self.level_model.predict([text])[0])
+        if stated and stated != level:      # a learned model can disagree with what the post says
+            source = "differs"
+            reason += f", but the model reads the whole text and says {level}"
         confidence = None                                    # rule baselines have none
         if hasattr(self.level_model, "predict_proba"):
             confidence = round(float(self.level_model.predict_proba([text])[0].max()), 2)
@@ -79,7 +90,7 @@ class Predictor:
         else:
             low, high = salary - self.meta["salary_cv_mae"], salary + self.meta["salary_cv_mae"]
         return {
-            "level": str(self.level_model.predict([text])[0]),
+            "level": level,
             "level_source": source,                          # stated / guess
             "reason": reason,
             "confidence": confidence,

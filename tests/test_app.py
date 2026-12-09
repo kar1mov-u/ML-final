@@ -35,6 +35,7 @@ def test_level_is_called_stated_or_guess():
     assert level_reason("Senior Java developer, Spring")[0] == "stated"
     assert level_reason("Java developer, 2 years of experience, Spring")[0] == "stated"
     assert level_reason("Java developer, Spring, PostgreSQL")[0] == "guess"
+    assert level_reason("Java developer, work experience: 1–3 years")[2] == "middle"
 
 
 def test_health_and_missing_model_keeps_current(monkeypatch):

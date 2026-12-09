@@ -52,7 +52,9 @@
       <div class="card">
 
         <div class="label">Level</div>
-        {% if result.level_source == "guess" %}
+        {% if result.level_source == "differs" %}
+          <div class="big">{{ result.level }} <span class="tag guess">model's estimate</span></div>
+        {% elif result.level_source == "guess" %}
           <div class="big">Probably {{ result.level }} <span class="tag guess">rough guess</span></div>
         {% else %}
           <div class="big">{{ result.level }} <span class="tag">stated in the post</span></div>

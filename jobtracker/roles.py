@@ -9,15 +9,13 @@
                        and serving, so the model always sees the same kind of input
 4. SkillVoteRole       smart baseline: each skill votes for the roles it appears with
 5. role_candidates()   dummy, smart baseline, Naive Bayes, Logistic Regression, kNN
-6. registry            models/roles_vN.joblib + .json (the newest version is served)
+Saved as models/roles_vN.joblib + .json through the registry in models.py (kind="roles").
 
 No LLM at serving time. The CV text is never stored: the log keeps only the skills found.
 """
-import json
 import re
 from collections import Counter
 
-import joblib
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin
 from sklearn.dummy import DummyClassifier
@@ -27,7 +25,6 @@ from sklearn.naive_bayes import MultinomialNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 
-from jobtracker.config import MODELS_DIR
 
 # --- 1. role labels ------------------------------------------------------------------------
 
@@ -189,36 +186,3 @@ def top3_accuracy(pipe, texts, roles):
     """Share of texts whose true role is among the 3 roles we show."""
     best = top_roles(pipe, texts)
     return float(np.mean([r in [role for role, _ in top] for r, top in zip(roles, best)]))
-
-
-# --- 6. registry: models/roles_vN.joblib + .json ---------------------------------------------
-
-def _role_paths(version):
-    return MODELS_DIR / f"roles_{version}.joblib", MODELS_DIR / f"roles_{version}.json"
-
-
-def role_versions():
-    return sorted(int(p.stem.split("_v")[1]) for p in MODELS_DIR.glob("roles_v*.json"))
-
-
-def next_role_version():
-    numbers = role_versions()
-    return f"v{numbers[-1] + 1 if numbers else 1}"
-
-
-def save_roles(version, pipe, meta):
-    model_path, meta_path = _role_paths(version)
-    if model_path.exists() or meta_path.exists():
-        raise FileExistsError(f"roles_{version} already exists: versions are never overwritten.")
-    joblib.dump(pipe, model_path)
-    meta_path.write_text(json.dumps({"version": f"roles_{version}", **meta}, indent=2, ensure_ascii=False))
-
-
-def load_roles(version=None):
-    """(pipeline, meta) of a version, by default the newest one."""
-    if version is None:
-        if not role_versions():
-            raise FileNotFoundError("No role model. Run: python train.py --roles")
-        version = f"v{role_versions()[-1]}"
-    model_path, meta_path = _role_paths(version)
-    return joblib.load(model_path), json.loads(meta_path.read_text())

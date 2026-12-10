@@ -176,25 +176,37 @@ def salary_candidates():
 
 
 # --- model registry -----------------------------------------------------------------------
-#   models/model_vN.joblib   both pipelines: {"level": ..., "salary": ...}
+#   models/model_vN.joblib   level + salary pipelines: {"level": ..., "salary": ...}
 #   models/model_vN.json     metrics + data info (the test score only in the v1 release)
-#   models/LIVE              one line, e.g. "v1": the version the app serves
-# Versions are never overwritten. Roll back: `echo v0 > models/LIVE` (or MODEL_VERSION=v0).
+#   models/LIVE              one line, e.g. "v3": the level/salary version the app serves
+#   models/roles_vN.joblib   the CV role finder pipeline (roles.py); the newest one is served
+#   models/roles_vN.json     its metrics (the test scores only in roles_v1)
+# kind = "model" (level + salary) or "roles". Versions are never overwritten.
+# Roll back level/salary: `echo v2 > models/LIVE` (or MODEL_VERSION=v2).
 
 LIVE_FILE = MODELS_DIR / "LIVE"
+KINDS = ("model", "roles")
 
 
-def _paths(version):
-    return MODELS_DIR / f"model_{version}.joblib", MODELS_DIR / f"model_{version}.json"
+def _paths(version, kind="model"):
+    return MODELS_DIR / f"{kind}_{version}.joblib", MODELS_DIR / f"{kind}_{version}.json"
 
 
-def _numbers():
-    return sorted(int(p.stem.split("_v")[1]) for p in MODELS_DIR.glob("model_v*.json"))
+def versions(kind="model"):
+    """The version numbers saved, oldest first, e.g. [0, 1, 2, 3]."""
+    return sorted(int(p.stem.split("_v")[1]) for p in MODELS_DIR.glob(f"{kind}_v*.json"))
 
 
-def next_version():
-    numbers = _numbers()
+def next_version(kind="model"):
+    numbers = versions(kind)
     return f"v{numbers[-1] + 1 if numbers else 0}"
+
+
+def newest(kind="model"):
+    if not versions(kind):
+        raise FileNotFoundError(f"No {kind} file in models/. Run: python train.py"
+                                + (" --roles" if kind == "roles" else ""))
+    return f"v{versions(kind)[-1]}"
 
 
 def live_version():
@@ -203,40 +215,39 @@ def live_version():
         return MODEL_VERSION
     if LIVE_FILE.exists():
         return LIVE_FILE.read_text().strip()
-    if not _numbers():
-        raise FileNotFoundError("No model in models/. Run: python train.py")
-    return f"v{_numbers()[-1]}"
+    return newest()
 
 
 def set_live(version):
     LIVE_FILE.write_text(version + "\n")
 
 
-def exists(version):
-    return any(p.exists() for p in _paths(version))
+def exists(version, kind="model"):
+    return any(p.exists() for p in _paths(version, kind))
 
 
-def released():
-    """File name of the model whose metrics hold the test score (= v1 is out), else None.
+def released(kind="model"):
+    """File name of the version whose metrics hold the test score (= released), else None.
     The test set may be scored only once, so this guards train.py --final and retraining."""
-    for path in MODELS_DIR.glob("model_v*.json"):
+    for path in MODELS_DIR.glob(f"{kind}_v*.json"):
         if json.loads(path.read_text()).get("test") is not None:
             return path.name
     return None
 
 
-def save(version, models: dict, meta: dict):
-    if exists(version):
-        raise FileExistsError(f"model_{version} already exists: versions are never overwritten.")
-    model_path, meta_path = _paths(version)
+def save(version, obj, meta: dict, kind="model"):
+    if exists(version, kind):
+        raise FileExistsError(f"{kind}_{version} already exists: versions are never overwritten.")
+    model_path, meta_path = _paths(version, kind)
     MODELS_DIR.mkdir(exist_ok=True)
-    joblib.dump(models, model_path)
-    meta_path.write_text(json.dumps({"version": version, **meta}, indent=2, ensure_ascii=False))
+    joblib.dump(obj, model_path)
+    name = version if kind == "model" else f"{kind}_{version}"     # e.g. "v3", "roles_v1"
+    meta_path.write_text(json.dumps({"version": name, **meta}, indent=2, ensure_ascii=False))
 
 
-def load(version):
-    """(models dict, meta dict) of one version."""
-    model_path, meta_path = _paths(version)
+def load(version, kind="model"):
+    """(saved object, meta dict) of one version."""
+    model_path, meta_path = _paths(version, kind)
     return joblib.load(model_path), json.loads(meta_path.read_text())
 
 
@@ -247,7 +258,7 @@ def sync_from_repo():
     if MODELS_DIR.resolve() == REPO_MODELS_DIR.resolve():
         return
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    for src in [*REPO_MODELS_DIR.glob("model_v*"), *REPO_MODELS_DIR.glob("roles_v*")]:
+    for src in [p for kind in KINDS for p in REPO_MODELS_DIR.glob(f"{kind}_v*")]:
         if not (MODELS_DIR / src.name).exists():
             shutil.copy2(src, MODELS_DIR / src.name)
     repo_live = REPO_MODELS_DIR / "LIVE"

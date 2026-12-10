@@ -12,13 +12,12 @@ Routes
     GET  /cv           CV role finder: paste a CV -> skills found, top 3 IT roles, skills to add
     POST /cv           form submit (the CV text is NOT stored, only the skills found)
     POST /cv/feedback  "my real role is ..." -> stored as the label of that CV's prediction
-    POST /api/predict  JSON {"text": "..."} -> JSON result (for testing / other clients)
     GET  /health       "ok" + model version (for uptime checks)
 Every successful prediction is written to the prediction_log table.
 """
 import os
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, render_template, request
 
 import weekly
 from jobtracker.db import connect
@@ -51,7 +50,7 @@ def get_predictor():
 
 
 def answer(text):
-    """Shared by the page and the API: check input, predict, log. Returns a dict."""
+    """Check the input, predict, log. Returns a dict."""
     error = check_input(text)
     if error:
         return {"error": error}
@@ -150,13 +149,6 @@ def monitor():
                            live=live)
     conn.close()
     return page
-
-
-@app.post("/api/predict")
-def api_predict():
-    data = request.get_json(silent=True) or {}
-    result = answer(data.get("text"))
-    return jsonify(result), (400 if "error" in result else 200)
 
 
 @app.get("/health")

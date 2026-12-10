@@ -3,7 +3,8 @@ import pytest
 
 import app
 from jobtracker import db
-from jobtracker.roles import SkillFinder, SkillVoteRole, role_from_title, role_versions, skill_vocabulary
+from jobtracker.models import versions
+from jobtracker.roles import SkillFinder, SkillVoteRole, role_from_title, skill_vocabulary
 from jobtracker.service import check_cv
 
 
@@ -39,7 +40,7 @@ def test_cv_input_checks():
     assert check_cv("Python, SQL", ["python", "sql"]) is None
 
 
-@pytest.mark.skipif(not role_versions(), reason="no role model saved yet")
+@pytest.mark.skipif(not versions("roles"), reason="no role model saved yet")
 def test_cv_page_logs_skills_not_the_cv(tmp_path, monkeypatch):
     test_db = tmp_path / "t.db"
     monkeypatch.setattr(app, "connect", lambda: db.connect(test_db))

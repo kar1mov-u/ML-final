@@ -107,9 +107,9 @@ def test_level_label_rule():
 
 
 def test_translation_check_rejects_copied_russian():
-    from jobtracker.llm import looks_english
-    assert looks_english("Web developer. PHP, WordPress. Experience: 1-3 years. Tashkent.")
-    assert not looks_english("Веб-разработчик. PHP, WordPress. Опыт работы: 1–3 года.")
+    from jobtracker.clean import cyrillic_share
+    assert cyrillic_share("Web developer. PHP, WordPress. Experience: 1-3 years. Tashkent.") == 0
+    assert cyrillic_share("Веб-разработчик. PHP, WordPress. Опыт работы: 1–3 года.") > 0.10
 
 
 def test_strip_salary_english_amounts():

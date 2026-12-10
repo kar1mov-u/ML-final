@@ -62,7 +62,7 @@ def train_roles(args):
         return f1_score(y, est.predict(X), average="macro", zero_division=0)
 
     scoring = {"top3_acc": top3, "macro_f1": macro}
-    if args.final and any(json.loads(p.read_text()).get("test") for p in models.MODELS_DIR.glob("roles_v*.json")):
+    if args.final and models.released("roles"):
         raise SystemExit("The role test sets were already used. They may be used only once.")
 
     conn = connect()
@@ -99,13 +99,13 @@ def train_roles(args):
                             "macro_f1": round(macro(pipe, seekers["text"], seekers["role"]), 4)},
         }
         print(f"TEST (computed once): {test_scores}")
-    version = roles.next_role_version()
-    roles.save_roles(version, pipe, {
+    version = models.next_version("roles")
+    models.save(version, pipe, {
         "created": tashkent_now(), "model": name,
         "data": {"train": len(train), "test": len(test), "skills": len(vocab), "test_start": TEST_START,
                  "role_counts": train["role"].value_counts().to_dict()},
         "cv": results, "top_skills": top_skills, "test": test_scores,
-    })
+    }, kind="roles")
     print(f"saving roles_{version}: {name} -> models/roles_{version}.joblib and .json")
 
 

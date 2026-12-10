@@ -7,7 +7,8 @@
                           model cannot read the answer from the text (leakage guard).
 4. assign_dup_groups() -> reposts get one group id, so copies never sit on both sides of the split.
 5. to_usd_month()      -> the one rule that turns a posted salary into USD per month (the label).
-6. is_english(text)    -> input check of the English-only app (the model is trained on English
+6. cyrillic_share()    -> share of Cyrillic letters: checks Gemini's translations (llm.py)
+   is_english(text)    -> input check of the English-only app (the model is trained on English
                           translations, see experiment log rows 40-41).
 """
 import gc
@@ -198,15 +199,20 @@ def to_usd_month(salary_min: Optional[float], salary_max: Optional[float],
     return round(value, 2)
 
 
-# --- 6. English-only input check -----------------------------------------------------------
+# --- 6. English checks ---------------------------------------------------------------------
+
+def cyrillic_share(text: str) -> float:
+    """Share of the letters that are Cyrillic (Russian, Uzbek Cyrillic); 0 when there are none."""
+    letters = re.findall(r"[^\W\d_]", text)
+    return sum("\u0400" <= ch <= "\u04FF" for ch in letters) / len(letters) if letters else 0.0
+
 
 def is_english(text: str) -> bool:
     """Simple rule: at most 10% of the letters are Cyrillic (Russian, Uzbek Cyrillic) AND at least
     10% of the words are common English words ("the", "and", "with", "we", ...; Uzbek Latin has
     almost none). Measured on our posts: rejects 0.8% of the English translations and accepts
     0.2% of the Uzbek originals."""
-    letters = re.findall(r"[^\W\d_]", text)
-    if not letters or sum("\u0400" <= ch <= "\u04FF" for ch in letters) / len(letters) > 0.10:
-        return False
     words = re.findall(r"[^\W\d_]+", text.lower())
+    if not words or cyrillic_share(text) > 0.10:
+        return False
     return sum(w in ENGLISH_STOP_WORDS for w in words) / len(words) >= 0.10

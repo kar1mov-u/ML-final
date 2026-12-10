@@ -32,11 +32,10 @@ from typing import Callable, List, Literal, Optional
 import httpx2 as httpx   # the HTTP library google-genai uses
 from google import genai
 from google.genai import errors, types
-import re
 
 from pydantic import BaseModel, Field, ValidationError
 
-from jobtracker.clean import to_usd_month
+from jobtracker.clean import cyrillic_share, to_usd_month
 from jobtracker.config import (EXTRACT_MODEL, FALLBACK_MODEL, PROMPT_VERSION, SEEKER_ROLE_VERSION,
                                TRANSLATE_VERSION)
 from jobtracker.db import utc_now
@@ -256,29 +255,23 @@ def pending_translations(conn, limit: Optional[int] = None):
     return conn.execute(sql + (f" LIMIT {int(limit)}" if limit else "")).fetchall()
 
 
-def looks_english(text: str) -> bool:
-    """Check on Gemini's answer: at most 10% of the letters may be Cyrillic (the model sometimes
-    copies the post instead of translating it). Uzbek Latin cannot be told apart this way, so
-    those posts are also compared with the original (see save_translation)."""
-    letters = re.findall(r"[^\W\d_]", text)
-    cyrillic = sum("\u0400" <= ch <= "\u04FF" for ch in letters)
-    return not letters or cyrillic / len(letters) <= 0.10
-
-
-def save_translation(conn, tr: PostTranslation, model: str) -> None:
+def save_translation(conn, tr: PostTranslation, model: str) -> bool:
     """Store a translation, unless it is not English or just a copy of a non-English post
-    (then nothing is saved and the post is tried again on the next run)."""
+    (then nothing is saved and the post is tried again on the next run). Not English = more than
+    10% Cyrillic letters (Gemini sometimes copies the post instead of translating it); Uzbek Latin
+    cannot be told apart this way, so a copy of a non-English post is also rejected."""
     original = conn.execute("SELECT v.language FROM vacancies v WHERE v.raw_id = ?",
                             (tr.post_id,)).fetchone()
     copied = conn.execute("SELECT 1 FROM raw_posts WHERE id = ? AND trim(text) = trim(?)",
                           (tr.post_id, tr.text_en)).fetchone()
-    if not looks_english(tr.text_en) or (copied and original and original[0] != "en"):
+    if cyrillic_share(tr.text_en) > 0.10 or (copied and original and original[0] != "en"):
         return False
     conn.execute(
         """INSERT OR REPLACE INTO translations (raw_id, text_en, llm_model, prompt_version, translated_at)
            VALUES (?,?,?,?,?)""",
         (tr.post_id, tr.text_en, model, TRANSLATE_VERSION, utc_now()),
     )
+    return True
 
 
 @dataclass

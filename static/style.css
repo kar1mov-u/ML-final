@@ -1,0 +1,40 @@
+/* One stylesheet for every page (/, /cv, /dashboard, /monitor) */
+body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 16px; color: #1f2328; background: #fff; }
+h1 { font-size: 1.5rem; margin-bottom: 4px; }
+h2 { font-size: 1.1rem; margin-top: 28px; }
+.sub { color: #57606a; margin-top: 0; }
+a { color: #1f6feb; }
+table { border-collapse: collapse; width: 100%; }
+td, th { padding: 4px 6px; text-align: left; border-bottom: 1px solid #eaeef2; }
+
+/* forms */
+textarea { width: 100%; box-sizing: border-box; min-height: 210px; padding: 10px; font: inherit; border: 1px solid #d0d7de; border-radius: 8px; }
+button { margin-top: 10px; padding: 10px 20px; font: inherit; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+.examples { margin: 8px 0; font-size: .9rem; color: #57606a; }
+.examples button { margin: 4px 4px 0 0; padding: 6px 10px; background: #f6f8fa; color: #1f2328; border: 1px solid #d0d7de; }
+
+/* result cards */
+.card { margin-top: 18px; padding: 14px 16px; border-radius: 8px; background: #f6f8fa; }
+.error { background: #ffebe9; color: #82071e; }
+.label { color: #57606a; font-size: .9rem; margin-top: 10px; }
+.big { font-size: 1.5rem; font-weight: 600; text-transform: capitalize; }
+.tag { font-size: .8rem; font-weight: 500; text-transform: none; padding: 2px 8px; border-radius: 10px; background: #dafbe1; color: #116329; vertical-align: middle; }
+.tag.guess { background: #fff8c5; color: #7d4e00; }
+.why { margin: 4px 0 14px; padding-left: 18px; color: #57606a; font-size: .9rem; }
+.feedback { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d0d7de; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.feedback div { width: 100%; }
+.feedback select, .feedback input { min-width: 220px; padding: 8px; font: inherit; border: 1px solid #d0d7de; border-radius: 6px; }
+.feedback button { margin-top: 0; }
+.note { margin-top: 24px; font-size: .85rem; color: #57606a; }
+
+/* CV role finder */
+.skill { display: inline-block; margin: 3px 4px 0 0; padding: 2px 8px; border-radius: 10px; background: #ddf4ff; color: #0550ae; font-size: .85rem; }
+.role { margin-top: 12px; }
+.role .name { font-size: 1.2rem; font-weight: 600; text-transform: capitalize; }
+.prob { height: 8px; border-radius: 4px; background: #d0d7de; margin: 4px 0; }
+.prob div { height: 8px; border-radius: 4px; background: #1f6feb; }
+.missing { font-size: .9rem; color: #57606a; }
+
+/* dashboard */
+.bar { background: #1f6feb; height: 12px; border-radius: 3px; }

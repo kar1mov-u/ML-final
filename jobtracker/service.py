@@ -17,9 +17,9 @@ import pandas as pd
 from jobtracker.clean import MAX_USD, MIN_USD, is_english, scrub_pii
 from jobtracker.data import LEVELS, evaluate, load_vacancies, week_start
 from jobtracker.db import tashkent_now
-from jobtracker.roles import ROLES, load_roles, top_roles
+from jobtracker.roles import ROLES, top_roles
 from jobtracker.models import (KeywordLevelRule, clean_texts, level_from_years, level_word,
-                               live_version, load, years_required)
+                               live_version, load, newest, years_required)
 
 MIN_WORDS = 15        # only 2 of 4,375 real IT vacancies are shorter
 MAX_CHARS = 6000
@@ -227,7 +227,7 @@ class RoleFinder:
     """The newest role model (models/roles_vN), loaded once."""
 
     def __init__(self, version=None):
-        self.pipe, self.meta = load_roles(version)
+        self.pipe, self.meta = load(version or newest("roles"), kind="roles")
         self.version = self.meta["version"]                  # e.g. "roles_v1"
         self.finder = self.pipe.named_steps["skills"]
 

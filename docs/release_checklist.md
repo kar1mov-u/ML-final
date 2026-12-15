@@ -8,7 +8,7 @@ Released 2026-12-09. Test (once): level macro F1 0.600, salary MAE $496 (see `do
 - [x] Every prediction is logged (`prediction_log`: time, input, prediction, confidence, model_version, label, label_time). The keyword rule has no probability, so `confidence` is empty for the level
 - [x] Bad inputs get a clear message, not a crash (empty, wrong type, too short, too long, not English) — `tests/test_app.py`
 - [x] Users are told what the service logs and why (note on the page)
-- [ ] `git tag v1` is pushed; the service is live and works from a phone
+- [ ] `git tag v1` is pushed; the service is live and works from a phone — tag on GitHub and site live (checked 2026-12-15); **still to do: open it on a phone**, then tick
 - [x] The experiment log is up to date (rows 1–43)
 
 Release-day commands:

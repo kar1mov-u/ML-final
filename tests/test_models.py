@@ -1,9 +1,11 @@
 """Model smoke test and the date split."""
 import numpy as np
+import pandas as pd
 
 from jobtracker.data import load_vacancies
 from jobtracker.db import connect
 from jobtracker.models import KeywordLevelRule, level_candidates, salary_candidates
+from retrain import cv_scores
 
 # a tiny fake data set: enough rows for TF-IDF (min_df=3) and kNN (10 neighbours)
 TEXTS = ([f"Senior Python developer {i}, 5 years, Django, PostgreSQL, salary 3000$" for i in range(10)]
@@ -52,3 +54,19 @@ def test_experience_range_reads_lower_number_only_in_v2():
     rule = KeywordLevelRule(lowest_in_range=True).fit(["x"], ["middle"])
     assert list(rule.predict([text])) == ["middle"]
     assert list(KeywordLevelRule().fit(["x"], ["middle"]).predict([text])) == ["senior"]
+
+
+def test_retrain_saves_the_candidates_own_cv_scores():
+    """v2 and v3 were saved with v1's scores: v2's own model was missing, v3's was from before tuning."""
+    order = [i + 10 * k for i in range(10) for k in range(3)]           # mix the levels over time
+    df = pd.DataFrame({"text": [TEXTS[i] for i in order], "level": [LEVELS[i] for i in order],
+                       "salary_usd": [SALARIES[i] for i in order], "split": "train"})
+    test_row = pd.DataFrame({"text": ["x"], "level": ["boss"], "salary_usd": [1e9], "split": "test"})
+    old = {"level": {"smart_keyword_rule": {"macro_f1": 0.5}, "logistic_regression": {"macro_f1": -1}},
+           "salary": {"ridge": {"mae": -1, "over30": -1}}}
+    cv = cv_scores(pd.concat([df, test_row]), "logistic_regression", "ridge", old)
+    assert cv == cv_scores(df, "logistic_regression", "ridge", old)     # test rows are never used
+    assert cv["level"]["logistic_regression"]["macro_f1"] >= 0          # measured, not copied
+    assert cv["salary"]["ridge"]["mae"] >= 0
+    assert cv["level"]["smart_keyword_rule"] == {"macro_f1": 0.5}       # others kept for comparison
+    assert "keyword_rule_ranges" in cv_scores(df, "keyword_rule_ranges", "ridge", old)["level"]

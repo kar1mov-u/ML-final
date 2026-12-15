@@ -20,9 +20,11 @@ import pandas as pd
 
 from jobtracker import models
 from jobtracker.config import ROOT
-from jobtracker.data import evaluate, level_rows, load_vacancies, salary_rows
+from jobtracker.data import (LEVEL_SCORING, SALARY_SCORING, evaluate, level_rows, load_vacancies,
+                             salary_rows)
 from jobtracker.db import connect, tashkent_now
 from jobtracker.service import Predictor
+from train import cross_validate_all
 
 PROMOTION_LOG = ROOT / "docs" / "promotion_log.md"
 
@@ -35,6 +37,21 @@ def feedback_rows(conn):
     return pd.DataFrame({"text": log["input"],
                          "level": [lab.get("level") for lab in labels],
                          "salary_usd": [lab.get("salary_usd") for lab in labels]})
+
+
+def cv_scores(df, level_name, salary_name, live_cv):
+    """The offline scores saved with the candidate (the monitoring page shows them as "offline").
+    The candidate's own two models are cross-validated again on the train part (before TEST_START):
+    copying the live model's scores would keep old numbers when a model was added or tuned. The
+    other models' scores are kept from the live version, for comparison."""
+    train = df[df["split"] == "train"]
+    lv, sal = level_rows(train), salary_rows(train)
+    level = {level_name: models.level_candidates()[level_name]}
+    salary = {salary_name: models.salary_candidates()[salary_name]}
+    return {"level": {**live_cv["level"],
+                      **cross_validate_all(level, lv["text"], lv["level"], LEVEL_SCORING)},
+            "salary": {**live_cv["salary"],
+                       **cross_validate_all(salary, sal["text"], sal["salary_usd"], SALARY_SCORING)}}
 
 
 def beats(new, old):
@@ -85,14 +102,15 @@ def main(argv=None):
     # 4. save the candidate and the decision either way
     version = models.next_version()
     created = tashkent_now()
+    cv = cv_scores(df, level_name, salary_name, live.meta["cv"])
     models.save(version, {"level": level_model, "salary": salary_model}, {
         "created": created,
         "level_model": level_name, "salary_model": salary_name,
         "data": {"train_level_rows": len(train_level), "train_salary_rows": len(train_salary),
                  "user_corrections": len(extra), "heldout_week_start": f"{week_start:%Y-%m-%d}",
                  "heldout_posts": len(week)},
-        "cv": live.meta["cv"],                       # model types unchanged unless --level/--salary
-        "salary_cv_mae": live.meta["salary_cv_mae"],
+        "cv": cv,
+        "salary_cv_mae": cv["salary"][salary_name]["mae"],
         # the app shows "half of similar jobs pay between ..." from these CV ratios (same salary model type)
         **({"salary_range_ratio": live.meta["salary_range_ratio"]}
            if "salary_range_ratio" in live.meta and salary_name == live.meta["salary_model"] else {}),

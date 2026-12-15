@@ -36,6 +36,11 @@ the posts. Model choice = cross-validation on the training part (5 time-ordered 
   | v2 | keyword rule, ranges fixed | 0.75 | $318 |
   | **v3 (live)** | **Logistic Regression** | **0.85** | **$314** |
 
+- **Live metric** (`/monitor`, read 2026-12-15): on the 68 vacancies published after v3 was created, level F1
+  **0.81** and salary MAE **$329** (offline CV: 0.72 and $567). Why they differ: `docs/monitoring_report.md`.
+- **v4**, trained by the weekly job on 2026-12-14, was **not promoted**: better salary ($318 vs $326) but
+  slightly worse level (0.812 vs 0.820) on the same 92 posts.
+
 **CV role finder** (`roles_v1`, `docs/model_card_roles_v1.md`)
 
 | Model | CV top-3 accuracy | CV macro F1 |
@@ -111,7 +116,7 @@ python train.py --roles --cv-only  # CV role finder: compare role models (CV on 
 python app.py                      # http://127.0.0.1:8000
 ```
 Templates the course asks for: `docs/experiment_log.md`, `docs/error_analysis_*.md`, `docs/decision_note.md`,
-`docs/release_checklist.md`, `docs/model_card_v1.md`, `docs/monitoring_report.md`, `docs/swap_and_break.md`.
+`docs/release_checklist.md`, `docs/model_card_v1.md`, `docs/model_card_v3.md`, `docs/monitoring_report.md`, `docs/swap_and_break.md`.
 
 ## How to deploy
 **Where it runs:** [Railway](https://railway.com), project `it-job-estimator`, service `web`. Railway builds

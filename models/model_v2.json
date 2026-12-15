@@ -23,6 +23,9 @@
       },
       "logistic_regression": {
         "macro_f1": 0.6726
+      },
+      "keyword_rule_ranges": {
+        "macro_f1": 0.7961
       }
     },
     "salary": {
@@ -52,6 +55,7 @@
       }
     }
   },
+  "cv_note": "2026-12-15: score of this version's own level model corrected (retrain.py had copied v1's scores). The model file is unchanged.",
   "salary_cv_mae": 567.4506,
   "salary_range_ratio": [
     0.598,

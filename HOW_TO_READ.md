@@ -82,7 +82,8 @@ templates/, static/ the web pages
 tests/              pytest: cleaning, hh parsing, models, roles, the app
 models/             model_v0…v3, roles_v1 (.joblib + .json) + LIVE (which version is served)
 docs/               the paperwork graders look for (see §8)
-notebooks/eda.ipynb data exploration, learning curve, worst errors, label check
+notebooks/data_exploration.ipynb  the data step by step: cleaning funnel, targets, traps (train only)
+notebooks/eda.ipynb model checks: learning curve, worst errors, label check
 data/               jobs.db + logs. NOT in git
 ```
 

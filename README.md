@@ -90,7 +90,8 @@ hh.uz vacancies  ──┘         │
 | `jobtracker/data.py` | loading, the date split, the metrics |
 | `jobtracker/models.py` | the models (baselines + course models) and saving/loading versions |
 | `jobtracker/service.py` | what the app does: input checks, prediction, log, feedback, dashboard, monitoring, CV role finder |
-| `notebooks/eda.ipynb` | data exploration, level reading-vs-predicting, learning curve, 20 worst errors, label check |
+| `notebooks/data_exploration.ipynb` | data exploration step by step (train part only): cleaning funnel, both targets, roles and skills, unusual values, traps from the brief |
+| `notebooks/eda.ipynb` | model checks: level reading-vs-predicting, learning curve, 20 worst errors, label check |
 
 ## Data
 Public Telegram IT job channels and hh.uz (with permission, `docs/hh_permission.md`): 7,984 posts

@@ -10,7 +10,8 @@ and the skills employers often ask for in those roles. The CV text is not stored
 ## Result
 All models are course models in one scikit-learn `Pipeline` each, trained on the English text of
 the posts. Model choice = cross-validation on the training part (5 time-ordered folds, before
-2026-09-01); the test set was scored once, at the v1 release.
+2026-09-01); the test set was scored once, at the v1 release. Each model's main setting (C, alpha, k, depth)
+was chosen the same way: `python tune.py` reruns that search (it changes no model), tables in `docs/tuning_results.md`.
 
 **Level and salary** (CV on train)
 
@@ -78,6 +79,7 @@ hh.uz vacancies  ──┘         │
 | `extract.py` | Gemini turns each post into labels (level, salary, skills, IT job?); `--translate` makes the English text the models read |
 | `train.py` | cross-validates all models, saves the chosen ones as a version |
 | `retrain.py` | trains a new candidate; it replaces the live model only if it is better |
+| `tune.py` | proof of each model's setting (C, alpha, k, depth) by CV on train; changes nothing, writes `docs/tuning_results.md` |
 | `weekly.py` | the weekly job (backup, collect, extract, translate, retrain) and its Monday timer |
 | `app.py` | the website: routes only |
 | `jobtracker/config.py`, `db.py` | settings, database tables |

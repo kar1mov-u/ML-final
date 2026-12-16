@@ -18,8 +18,8 @@ from jobtracker.clean import MAX_USD, MIN_USD, is_english, scrub_pii
 from jobtracker.data import LEVELS, evaluate, load_vacancies, week_start
 from jobtracker.db import tashkent_now
 from jobtracker.roles import ROLES, top_roles
-from jobtracker.models import (KeywordLevelRule, clean_texts, level_from_years, level_word,
-                               live_version, load, newest, years_required)
+from jobtracker.models import (clean_texts, level_from_years, level_word, live_version, load, newest,
+                               years_required)
 
 MIN_WORDS = 15        # only 2 of 4,375 real IT vacancies are shorter
 MAX_CHARS = 6000
@@ -48,7 +48,7 @@ def check_input(text):
 
 # --- 2. prediction -----------------------------------------------------------------------------
 
-def level_reason(text, lowest_in_range=True):
+def level_reason(text):
     """What the post itself says about the level: (stated / guess, reason in plain words, the
     level our label rule reads from the post or None). The level label comes from the level word
     or the years of experience in the post, so we say when the post states it."""
@@ -56,7 +56,7 @@ def level_reason(text, lowest_in_range=True):
     word = level_word(clean)
     if word:
         return "stated", f"the post names the level ({word})", word
-    years = years_required(clean, lowest_in_range)
+    years = years_required(clean, lowest_in_range=True)      # the label rule: lower number of a range
     if years is not None:
         return "stated", (f"the post asks for {years:g}+ years of experience (under 1 year = "
                           "junior, 1 to under 3 = middle, 3 or more = senior)"), level_from_years(years)
@@ -73,11 +73,7 @@ class Predictor:
         self.level_model, self.salary_model = models["level"], models["salary"]
 
     def predict(self, text):
-        # v1's rule read "1–3 years" as 3 (frozen as released); every other model is explained
-        # with the label rule's reading (the lower number)
-        rule = self.level_model[-1]
-        lowest = getattr(rule, "lowest_in_range", not isinstance(rule, KeywordLevelRule))
-        source, reason, stated = level_reason(text, lowest)
+        source, reason, stated = level_reason(text)
         level = str(self.level_model.predict([text])[0])
         if stated and stated != level:      # a learned model can disagree with what the post says
             source = "differs"

@@ -64,6 +64,7 @@ collect.py          OFFLINE – new posts from Telegram and hh.uz
 extract.py          OFFLINE – Gemini: labels; --translate makes the English text
 train.py            OFFLINE – compare models with CV, save model_vN (the one-command rebuild)
 retrain.py          OFFLINE – new candidate + promotion gate
+tune.py             OFFLINE – proof of the model settings by CV (measures only, changes nothing)
 weekly.py           OFFLINE – backup → collect → extract → translate → retrain, and its Monday timer
 
 jobtracker/         the library; everything above imports from here

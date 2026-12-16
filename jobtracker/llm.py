@@ -36,8 +36,7 @@ from google.genai import errors, types
 from pydantic import BaseModel, Field, ValidationError
 
 from jobtracker.clean import cyrillic_share, to_usd_month
-from jobtracker.config import (EXTRACT_MODEL, FALLBACK_MODEL, PROMPT_VERSION, SEEKER_ROLE_VERSION,
-                               TRANSLATE_VERSION)
+from jobtracker.config import EXTRACT_MODEL, PROMPT_VERSION, SEEKER_ROLE_VERSION, TRANSLATE_VERSION
 from jobtracker.db import utc_now
 
 
@@ -330,18 +329,6 @@ def _parse(text: Optional[str], wanted_ids: set, item=PostExtraction) -> list:
     return list(found.values())
 
 
-def _ask(client, model: str, rows, task: Task):
-    """(answers, model used). If the main model stays overloaded, the fallback model answers
-    (every row stores which model labelled it, so this stays traceable)."""
-    try:
-        return _call(client, model, rows, task, retries=1), model
-    except ServerBusy:
-        if not FALLBACK_MODEL or FALLBACK_MODEL == model:
-            raise
-        print(f"  {model} overloaded, using {FALLBACK_MODEL}")
-        return _call(client, FALLBACK_MODEL, rows, task), FALLBACK_MODEL
-
-
 def extract(conn, limit: Optional[int] = None, model: str = EXTRACT_MODEL,
             per_request: int = POSTS_PER_REQUEST, rpm: int = 10) -> dict:
     """Extract all pending posts (labels into `vacancies`)."""
@@ -371,7 +358,7 @@ def run(conn, rows, task: Task, model: str, per_request: int, rpm: int) -> dict:
     for n, chunk in enumerate(chunks, 1):
         started = time.monotonic()
         try:
-            found, used = _ask(client, model, chunk, task)
+            found = _call(client, model, chunk, task)
         except QuotaExhausted:
             print("Rate limit still hit after retries (daily free quota used up?). "
                   "Progress is saved: run the same command again later.")
@@ -385,11 +372,11 @@ def run(conn, rows, task: Task, model: str, per_request: int, rpm: int) -> dict:
                 break
             continue
         busy_in_a_row = 0
-        saved = sum(task.save(conn, answer, used) is not False for answer in found)  # False = rejected
+        saved = sum(task.save(conn, answer, model) is not False for answer in found)  # False = rejected
         conn.commit()
         stats["requests"] += 1
         stats["ok"] += saved
         stats["failed"] += len(chunk) - saved
-        print(f"{datetime.now():%H:%M:%S} request {n}/{len(chunks)}: {saved}/{len(chunk)} posts ok ({used})")
+        print(f"{datetime.now():%H:%M:%S} request {n}/{len(chunks)}: {saved}/{len(chunk)} posts ok")
         time.sleep(max(0.0, 60 / rpm - (time.monotonic() - started)))
     return stats

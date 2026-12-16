@@ -29,7 +29,8 @@ from jobtracker.service import (Predictor, RoleFinder, check_feedback, check_inp
 
 app = Flask(__name__)
 sync_from_repo()                 # Railway: models live on the volume (no-op on a laptop)
-_predictor = Predictor()         # loaded at start-up
+_predictor = Predictor()         # level + salary model, loaded at start-up
+_role_finder = RoleFinder()      # CV role finder (newest models/roles_vN), loaded at start-up
 weekly.start_timer()             # weekly job inside the app, only if WEEKLY_JOB=on (Railway)
 
 
@@ -82,31 +83,15 @@ def feedback():
                            message=message)
 
 
-_role_finder = None
-
-
-def get_role_finder():
-    """The newest role model, loaded on first use (None if there is none yet)."""
-    global _role_finder
-    if _role_finder is None:
-        try:
-            _role_finder = RoleFinder()
-        except FileNotFoundError:
-            return None
-    return _role_finder
-
-
 def cv_page(**kw):
-    finder = get_role_finder()
-    return render_template("cv.html", roles=ROLES, version=finder.version if finder else None, **kw)
+    return render_template("cv.html", roles=ROLES, version=_role_finder.version, **kw)
 
 
 @app.route("/cv", methods=["GET", "POST"])
 def cv():
-    finder = get_role_finder()
-    if request.method == "GET" or finder is None:
+    if request.method == "GET":
         return cv_page(result=None)
-    result = finder.find(request.form.get("text", ""))
+    result = _role_finder.find(request.form.get("text", ""))
     if "error" not in result:
         conn = connect()
         result["id"] = log_roles(conn, result)

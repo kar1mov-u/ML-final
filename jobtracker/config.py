@@ -39,8 +39,6 @@ CHANNEL_KEEP = {
 # LLM extraction (data cleaning only).
 # Google Gemini free tier (key from https://aistudio.google.com/apikey in .env as GEMINI_API_KEY).
 EXTRACT_MODEL = os.getenv("EXTRACT_MODEL", "gemini-3.5-flash-lite")
-# Used for a request when the main model answers "overloaded" (HTTP 503) twice. Empty = off.
-FALLBACK_MODEL = os.getenv("FALLBACK_MODEL", "gemini-3.1-flash-lite")
 PROMPT_VERSION = "v2"   # v2: "no experience" -> years 0; level rule applied in code
 TRANSLATE_VERSION = "t1"   # English translation prompt (the models read English text)
 SEEKER_ROLE_VERSION = "r1"  # prompt that maps a job seeker's stated role to our 12 roles

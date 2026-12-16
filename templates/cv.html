@@ -11,9 +11,6 @@
   <p class="sub">Paste your CV (or just your skills). We find the skills we know from IT vacancies in
     Uzbekistan and suggest the roles they fit. · <a href="/">Level &amp; salary of a vacancy</a></p>
 
-  {% if not version %}
-    <div class="card error">The role model is not ready yet.</div>
-  {% else %}
   <form method="post" action="/cv" id="cv">
     <textarea name="text" id="text" placeholder="Paste your CV: experience, projects, skills, tools…"></textarea>
     <div class="examples">No CV at hand? Try one:
@@ -23,7 +20,6 @@
     </div>
     <button type="submit">Find roles</button>
   </form>
-  {% endif %}
 
   {% if message %}<div class="card">{{ message }}</div>{% endif %}
 
@@ -58,7 +54,7 @@
   {% endif %}
 
   <p class="note">
-    Model version: <b>{{ version or "none" }}</b>. Suggestions come from about 3,000 IT vacancies posted in
+    Model version: <b>{{ version }}</b>. Suggestions come from about 3,000 IT vacancies posted in
     Uzbekistan (Telegram channels and hh.uz), not from your personal data.<br>
     <b>What we log:</b> the time, the list of skills we found, and the roles we suggested. <b>Your CV text is
     not stored.</b> If you tell us your real role, it is stored with that suggestion and used as a label

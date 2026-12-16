@@ -15,6 +15,7 @@
    --final works only once.
 """
 import argparse
+import json
 from collections import Counter
 
 import numpy as np
@@ -52,7 +53,6 @@ def salary_spread(pipe, X, y):
 
 def train_roles(args):
     """The CV role finder (roles.py): same steps as the level/salary models, own files roles_vN."""
-    import json
     from sklearn.metrics import f1_score
 
     def top3(est, X, y):

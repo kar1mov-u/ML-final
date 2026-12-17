@@ -5,11 +5,9 @@ it trains no model to keep, saves no model and does not touch models.py. It only
 
 For each model we try ONE setting (C, alpha, k, depth ...) with a few values, using the same
 time-ordered folds as train.py, on TRAIN rows only (the test set is never read).
-The value written in models.py or roles.py is marked "used" in the table.
 
-Linear SVM and Random Forest are cross-validated the same way, and a summary puts the best
-setting of every model next to our released ones (LogReg for level, Ridge for salary), with the
-number of folds each one wins. The app only uses the models in models.py and roles.py.
+Linear SVM and Random Forest are cross-validated the same way. A summary table lists the best
+setting of every model and its scores. The app only uses the models in models.py and roles.py.
 """
 import json
 
@@ -41,7 +39,6 @@ ROLES_TUNING = [
     ("naive_bayes", "alpha", [0.03, 0.1, 0.3, 1]),
     ("knn", "n_neighbors", [10, 25, 50]),
 ]
-OURS = {"level": "logistic_regression", "salary": "ridge"}     # the released models
 TUNING_FILE = ROOT / "docs" / "tuning_results.md"
 
 
@@ -75,120 +72,75 @@ def salary_pipelines():
     }
 
 
+def table(title, header, rows):
+    """Print one aligned table and return the same table as Markdown lines."""
+    cells = [[str(c) for c in row] for row in [header] + rows]
+    widths = [max(len(row[i]) for row in cells) for i in range(len(header))]
+    print(f"\n{title}")
+    for row in cells:
+        print("  " + "  ".join(c.ljust(w) if i == 0 else c.rjust(w)
+                               for i, (c, w) in enumerate(zip(row, widths))))
+    return (["", f"**{title}**", "", "| " + " | ".join(header) + " |",
+             "|" + "|".join(["---"] + ["---:"] * (len(header) - 1)) + "|"]
+            + ["| " + " | ".join(row) + " |" for row in cells[1:]])
+
+
 def try_values(title, pipe, setting, values, X, y, scorer, higher_is_better):
-    """Cross-validate the pipeline once for each value of one setting of its model.
-    Prints a small table and returns the same table as Markdown lines (for the results file),
-    and the best row: (value, mean score, spread, the 5 fold scores)."""
+    """Cross-validate the pipeline once per value of one setting of its model.
+    Returns the table (Markdown lines) and the best row: (value, mean, std)."""
     model = pipe.named_steps["model"]
     used = getattr(model, setting)
-
-    # 1. score every value: mean of the 5 folds and the spread between them
     results = []
     for value in values:
         setattr(model, setting, value)
-        result = cross_validate(pipe, X, y, cv=CV, scoring=scorer, n_jobs=-1)   # n_jobs=-1: all CPU cores
-        scores = result["test_score"]
-        results.append((value, scores.mean(), scores.std(), scores))
-    setattr(model, setting, used)          # put the used value back
+        scores = cross_validate(pipe, X, y, cv=CV, scoring=scorer, n_jobs=-1)["test_score"]
+        results.append((value, scores.mean(), scores.std()))
+    setattr(model, setting, used)                       # put the value from models.py back
 
-    # 2. the best value
-    best = results[0]
-    for row in results:
-        if higher_is_better and row[1] > best[1]:
-            best = row
-        if not higher_is_better and row[1] < best[1]:
-            best = row
-
-    # 3. print for the terminal, and the same as Markdown for the file
-    print(f"\n  {title}  ({setting})")
-    print(f"  {'value':>8}  {'mean':>9}  {'spread':>8}")
-    lines = ["", f"**{title}** ({setting})", "", "| Value | Mean CV score | Spread (std) | |", "|---:|---:|---:|---|"]
-    for value, mean, spread, _ in results:
-        mark = ""
-        if value == used:
-            mark = "used"
-        if value == best[0]:
-            mark = (mark + " best").strip()
-        print(f"  {value:>8}  {mean:>9.4f}  {spread:>8.4f}  {mark}")
-        lines.append(f"| {value} | {mean:.4f} | {spread:.4f} | {mark} |")
-    return lines, best
+    best = (max if higher_is_better else min)(results, key=lambda r: r[1])
+    rows = [[value, f"{mean:.4f}", f"{std:.4f}"] for value, mean, std in results]
+    return table(f"{title} ({setting})", [setting, "mean", "std"], rows), best
 
 
-def section(title):
-    """A heading: printed for the terminal, Markdown for the file."""
-    print("\n" + "=" * 50 + "\n" + title + "\n" + "=" * 50)
-    return ["", "## " + title]
-
-
-def summary(title, best_of, ours, higher_is_better):
-    """The best setting of every model next to ours, and who wins. Every model sees the SAME 5
-    folds, so we compare fold by fold (paired): the difference to ours in each fold. A tie when
-    the average difference is smaller than the spread of those differences; else one is better."""
-    ours_folds = best_of[ours][3]
-    print(f"\n  {title}")
-    lines = ["", f"**Summary: {title}**", "",
-             "| Model | Best setting | Mean CV score | Spread (std) | Folds won vs ours | vs ours |",
-             "|---|---:|---:|---:|---:|---|"]
-    for name, (value, mean, spread, folds) in best_of.items():
-        if name == ours:
-            won, verdict = "", "released model"
-        else:
-            # per fold: how much better than ours this model is (> 0 = better than ours)
-            diff = folds - ours_folds if higher_is_better else ours_folds - folds
-            won = f"{int((diff > 0).sum())} of {len(folds)}"
-            gap = abs(diff.mean())
-            if gap < diff.std():
-                verdict = f"tie (gap {gap:.4f} < spread of the fold differences {diff.std():.4f})"
-            elif diff.mean() < 0:
-                verdict = f"ours better by {gap:.4f}"
-            else:
-                verdict = f"**{name} better by {gap:.4f}**"
-        print(f"  {name:<22} {str(value):>6}  {mean:>9.4f}  {spread:>8.4f}  {won:>7}  {verdict}")
-        lines.append(f"| {name} | {value} | {mean:.4f} | {spread:.4f} | {won} | {verdict} |")
-    return lines
+def summary(title, best_of):
+    """The best setting of every model and its scores."""
+    rows = [[name, value, f"{mean:.4f}", f"{std:.4f}"] for name, (value, mean, std) in best_of.items()]
+    return table(title, ["model", "setting", "mean", "std"], rows)
 
 
 def tune():
     df = load_vacancies(connect())
     train = df[df["split"] == "train"]
-    lines = ["# Hyperparameter search", "",
-             f"Written by `python tune.py` on {tashkent_now()[:10]}. Train rows only (posted before "
-             f"{TEST_START}), the same 5 time-ordered folds as the model comparison. The test set is not read.",
-             "\"used\" = the value written in models.py / roles.py; \"best\" = the best mean CV score."]
+    lines = ["# Tuning results", "",
+             f"`python tune.py` · {tashkent_now()[:10]} · train rows (before {TEST_START}) · TimeSeriesSplit(5)"]
 
-    lines += section("Level: macro F1 (higher is better)")
+    lines += ["", "## Level · macro F1 (higher is better)"]
     lv = level_rows(train)
     best_level = {}
     for name, setting, values in LEVEL_TUNING:
-        table, best_level[name] = try_values(name, level_pipelines()[name], setting, values,
-                                             lv["text"], lv["level"], LEVEL_SCORING["macro_f1"],
-                                             higher_is_better=True)
-        lines += table
-    lines += summary("Level macro F1 (higher is better)", best_level, OURS["level"], higher_is_better=True)
+        t, best_level[name] = try_values(name, level_pipelines()[name], setting, values,
+                                         lv["text"], lv["level"], LEVEL_SCORING["macro_f1"], True)
+        lines += t
+    lines += summary("Level · best of each model (macro F1, higher is better)", best_level)
 
-    lines += section("Salary: MAE in USD (lower is better)")
+    lines += ["", "## Salary · MAE in USD (lower is better)"]
     sal = salary_rows(train)
     best_salary = {}
     for name, setting, values in SALARY_TUNING:
-        table, best_salary[name] = try_values(name, salary_pipelines()[name], setting, values,
-                                              sal["text"], sal["salary_usd"], SALARY_SCORING["mae"],
-                                              higher_is_better=False)
-        lines += table
-    lines += summary("Salary MAE in USD (lower is better)", best_salary, OURS["salary"],
-                     higher_is_better=False)
+        t, best_salary[name] = try_values(name, salary_pipelines()[name], setting, values,
+                                          sal["text"], sal["salary_usd"], SALARY_SCORING["mae"], False)
+        lines += t
+    lines += summary("Salary · best of each model (MAE, lower is better)", best_salary)
 
-    lines += section("CV role finder: top-3 accuracy (higher is better)")
+    lines += ["", "## CV role finder · top-3 accuracy (higher is better)"]
     rows = roles.role_rows(train)
-    skill_lists = [json.loads(s or "[]") for s in rows["skills"]]
-    vocab = roles.skill_vocabulary(skill_lists)
+    vocab = roles.skill_vocabulary([json.loads(s or "[]") for s in rows["skills"]])
     for name, setting, values in ROLES_TUNING:
-        pipe = roles.role_candidates(vocab)[name]
-        table, _ = try_values(name, pipe, setting, values, rows["text"], rows["role"],
-                              roles.top3_accuracy, higher_is_better=True)
-        lines += table
+        t, _ = try_values(name, roles.role_candidates(vocab)[name], setting, values,
+                          rows["text"], rows["role"], roles.top3_accuracy, True)
+        lines += t
 
     TUNING_FILE.write_text("\n".join(lines) + "\n")
-    print("\nwritten to docs/tuning_results.md")
 
 
 if __name__ == "__main__":

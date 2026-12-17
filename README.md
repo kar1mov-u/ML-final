@@ -90,6 +90,7 @@ hh.uz vacancies  ──┘         │
 | `jobtracker/data.py` | loading, the date split, the metrics |
 | `jobtracker/models.py` | the models (baselines + course models) and saving/loading versions |
 | `jobtracker/service.py` | what the app does: input checks, prediction, log, feedback, dashboard, monitoring, CV role finder |
+| `notebooks/showcase.ipynb` | **start here:** the whole project in one notebook (data → cleaning → models → v1 test score → promotion gate → live service → role finder); reads saved models only, retrains nothing, runs in ~20 s |
 | `notebooks/data_exploration.ipynb` | data exploration step by step (train part only): cleaning funnel, both targets, roles and skills, unusual values, traps from the brief |
 | `notebooks/model_checks.ipynb` | model checks (train part only): level reading-vs-predicting, learning curve, 20 worst errors, label check |
 | `tests/` | pytest: cleaning, hh parsing, models, roles, the app |

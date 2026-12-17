@@ -27,6 +27,33 @@ Written by `python tune.py` on 2026-12-17. Train rows only (posted before 2026-0
 | 0.5 | 0.2950 | 0.0404 | used |
 | 1 | 0.2518 | 0.0225 |  |
 
+**linear_svm** (C)
+
+| Value | Mean CV score | Spread (std) | |
+|---:|---:|---:|---|
+| 0.03 | 0.4580 | 0.1647 |  |
+| 0.1 | 0.6204 | 0.1387 |  |
+| 0.3 | 0.6967 | 0.1178 |  |
+| 1 | 0.7231 | 0.1050 | used |
+| 3 | 0.7357 | 0.1019 | best |
+
+**random_forest** (min_samples_leaf)
+
+| Value | Mean CV score | Spread (std) | |
+|---:|---:|---:|---|
+| 1 | 0.7116 | 0.0564 | used |
+| 3 | 0.7184 | 0.0451 | best |
+| 10 | 0.6424 | 0.0726 |  |
+
+**Summary: Level macro F1 (higher is better)**
+
+| Model | Best setting | Mean CV score | Spread (std) | Folds won vs ours | vs ours |
+|---|---:|---:|---:|---:|---|
+| logistic_regression | 100 | 0.7276 | 0.1004 |  | released model |
+| naive_bayes | 0.03 | 0.5299 | 0.0758 | 0 of 5 | ours better by 0.1977 |
+| linear_svm | 3 | 0.7357 | 0.1019 | 5 of 5 | **linear_svm better by 0.0081** |
+| random_forest | 3 | 0.7184 | 0.0451 | 2 of 5 | tie (gap 0.0092 < spread of the fold differences 0.0983) |
+
 ## Salary: MAE in USD (lower is better)
 
 **ridge** (alpha)
@@ -56,6 +83,33 @@ Written by `python tune.py` on 2026-12-17. Train rows only (posted before 2026-0
 | 8 | 666.4980 | 106.2190 | used |
 | 16 | 691.5088 | 96.3833 |  |
 
+**linear_svr** (C)
+
+| Value | Mean CV score | Spread (std) | |
+|---:|---:|---:|---|
+| 100 | 603.9496 | 135.5160 |  |
+| 300 | 564.1993 | 118.3662 |  |
+| 1000 | 553.6830 | 96.9113 | best |
+| 3000 | 572.5007 | 83.4655 |  |
+
+**random_forest** (min_samples_leaf)
+
+| Value | Mean CV score | Spread (std) | |
+|---:|---:|---:|---|
+| 1 | 597.7805 | 106.1866 | used best |
+| 3 | 616.6020 | 97.8681 |  |
+| 10 | 649.2807 | 86.4253 |  |
+
+**Summary: Salary MAE in USD (lower is better)**
+
+| Model | Best setting | Mean CV score | Spread (std) | Folds won vs ours | vs ours |
+|---|---:|---:|---:|---:|---|
+| ridge | 0.3 | 566.4219 | 88.6066 |  | released model |
+| knn | 25 | 599.7529 | 94.7862 | 1 of 5 | ours better by 33.3310 |
+| decision_tree | 4 | 630.5453 | 105.4617 | 0 of 5 | ours better by 64.1234 |
+| linear_svr | 1000 | 553.6830 | 96.9113 | 4 of 5 | **linear_svr better by 12.7388** |
+| random_forest | 1 | 597.7805 | 106.1866 | 1 of 5 | ours better by 31.3586 |
+
 ## CV role finder: top-3 accuracy (higher is better)
 
 **logistic_regression** (C)
@@ -83,58 +137,3 @@ Written by `python tune.py` on 2026-12-17. Train rows only (posted before 2026-0
 | 10 | 0.8700 | 0.0229 |  |
 | 25 | 0.8858 | 0.0201 | used best |
 | 50 | 0.8846 | 0.0220 |  |
-
-## Outside the course: linear SVM and Random Forest vs our models
-
-Measured only; the app never uses them (the brief allows course models only). Each outside model gets its main setting tuned on the same folds, so it gets its best chance.
-
-**level: linear_svm** (C)
-
-| Value | Mean CV score | Spread (std) | |
-|---:|---:|---:|---|
-| 0.03 | 0.4580 | 0.1647 |  |
-| 0.1 | 0.6204 | 0.1387 |  |
-| 0.3 | 0.6967 | 0.1178 |  |
-| 1 | 0.7231 | 0.1050 | used |
-| 3 | 0.7357 | 0.1019 | best |
-
-**level: random_forest** (min_samples_leaf)
-
-| Value | Mean CV score | Spread (std) | |
-|---:|---:|---:|---|
-| 1 | 0.7116 | 0.0564 | used |
-| 3 | 0.7184 | 0.0451 | best |
-| 10 | 0.6424 | 0.0726 |  |
-
-**salary: linear_svr** (C)
-
-| Value | Mean CV score | Spread (std) | |
-|---:|---:|---:|---|
-| 100 | 603.9496 | 135.5160 |  |
-| 300 | 564.1993 | 118.3662 |  |
-| 1000 | 553.6830 | 96.9113 | best |
-| 3000 | 572.5007 | 83.4655 |  |
-
-**salary: random_forest** (min_samples_leaf)
-
-| Value | Mean CV score | Spread (std) | |
-|---:|---:|---:|---|
-| 1 | 597.7805 | 106.1866 | used best |
-| 3 | 616.6020 | 97.8681 |  |
-| 10 | 649.2807 | 86.4253 |  |
-
-**Summary: Level macro F1 (higher is better)**
-
-| Model | Best setting | Mean CV score | Spread (std) | vs ours |
-|---|---:|---:|---:|---|
-| logistic_regression (ours) | 100 | 0.7276 | 0.1004 |  |
-| linear_svm | 3 | 0.7357 | 0.1019 | tie (gap 0.0081 < fold spread 0.1004) |
-| random_forest | 3 | 0.7184 | 0.0451 | tie (gap 0.0092 < fold spread 0.1004) |
-
-**Summary: Salary MAE in USD (lower is better)**
-
-| Model | Best setting | Mean CV score | Spread (std) | vs ours |
-|---|---:|---:|---:|---|
-| ridge (ours) | 0.3 | 566.4219 | 88.6066 |  |
-| linear_svr | 1000 | 553.6830 | 96.9113 | tie (gap 12.7388 < fold spread 88.6066) |
-| random_forest | 1 | 597.7805 | 106.1866 | tie (gap 31.3586 < fold spread 88.6066) |

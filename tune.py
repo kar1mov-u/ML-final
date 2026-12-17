@@ -1,15 +1,15 @@
 """Proof that each model's main setting was chosen by cross-validation. Changes nothing:
 it trains no model to keep, saves no model and does not touch models.py. It only measures.
 
-    python tune.py           # a few minutes; writes docs/tuning_results.md
+    python tune.py           # about a minute; writes docs/tuning_results.md
 
-For each model we try ONE setting (C, alpha, k or depth) with a few values, using the same
+For each model we try ONE setting (C, alpha, k, depth ...) with a few values, using the same
 time-ordered folds as train.py, on TRAIN rows only (the test set is never read).
 The value written in models.py or roles.py is marked "used" in the table.
 
-The last part compares our released models (LogReg for level, Ridge for salary) with two models
-from OUTSIDE the course, linear SVM and Random Forest, on the same folds. They are only measured
-here, never trained for the app: the brief allows course models only (CLAUDE.md, hard rule 4).
+Linear SVM and Random Forest are cross-validated the same way, and a summary puts the best
+setting of every model next to our released ones (LogReg for level, Ridge for salary), with the
+number of folds each one wins. The app only uses the models in models.py and roles.py.
 """
 import json
 
@@ -26,25 +26,31 @@ from train import CV
 LEVEL_TUNING = [
     ("logistic_regression", "C", [0.3, 1, 3, 10, 30, 100, 300]),
     ("naive_bayes", "alpha", [0.03, 0.1, 0.3, 0.5, 1]),
+    ("linear_svm", "C", [0.03, 0.1, 0.3, 1, 3]),
+    ("random_forest", "min_samples_leaf", [1, 3, 10]),
 ]
 SALARY_TUNING = [
     ("ridge", "alpha", [0.1, 0.3, 1, 3, 10]),
     ("knn", "n_neighbors", [5, 10, 25, 50]),
     ("decision_tree", "max_depth", [4, 8, 16]),
+    ("linear_svr", "C", [100, 300, 1000, 3000]),        # target is in USD, so C is large
+    ("random_forest", "min_samples_leaf", [1, 3, 10]),
 ]
 ROLES_TUNING = [
     ("logistic_regression", "C", [1, 3, 10, 30]),
     ("naive_bayes", "alpha", [0.03, 0.1, 0.3, 1]),
     ("knn", "n_neighbors", [10, 25, 50]),
 ]
+OURS = {"level": "logistic_regression", "salary": "ridge"}     # the released models
 TUNING_FILE = ROOT / "docs" / "tuning_results.md"
 
 
-# --- models outside the course: measured only, never used by the app --------------------------
+# --- two more models to compare with: compared here only, not in models.py --------------------
 # Same clean -> TF-IDF Pipeline as our models, so only the model differs.
 
-def outside_level_models():
+def level_pipelines():
     return {
+        **models.level_candidates(),
         # linear SVM: a straight boundary over word weights, like LogReg, but a different loss
         # (hinge) and no probabilities. class_weight as in our LogReg, so the comparison is fair
         "linear_svm": models.make(LinearSVC(C=1.0, class_weight="balanced", max_iter=10_000),
@@ -56,8 +62,9 @@ def outside_level_models():
     }
 
 
-def outside_salary_models():
+def salary_pipelines():
     return {
+        **models.salary_candidates(),
         # linear SVR: linear like Ridge, but ignores errors smaller than epsilon ($100) and
         # grows the penalty linearly (not squared) for bigger ones
         "linear_svr": models.make(LinearSVR(C=1.0, epsilon=100, loss="epsilon_insensitive",
@@ -68,21 +75,10 @@ def outside_salary_models():
     }
 
 
-# (model, setting, values) tried for each outside model, so each gets its best chance
-OUTSIDE_LEVEL_TUNING = [
-    ("linear_svm", "C", [0.03, 0.1, 0.3, 1, 3]),
-    ("random_forest", "min_samples_leaf", [1, 3, 10]),
-]
-OUTSIDE_SALARY_TUNING = [
-    ("linear_svr", "C", [100, 300, 1000, 3000]),       # target is in USD, so C is large
-    ("random_forest", "min_samples_leaf", [1, 3, 10]),
-]
-
-
 def try_values(title, pipe, setting, values, X, y, scorer, higher_is_better):
     """Cross-validate the pipeline once for each value of one setting of its model.
     Prints a small table and returns the same table as Markdown lines (for the results file),
-    and the best row: (value, mean score, spread)."""
+    and the best row: (value, mean score, spread, the 5 fold scores)."""
     model = pipe.named_steps["model"]
     used = getattr(model, setting)
 
@@ -92,7 +88,7 @@ def try_values(title, pipe, setting, values, X, y, scorer, higher_is_better):
         setattr(model, setting, value)
         result = cross_validate(pipe, X, y, cv=CV, scoring=scorer, n_jobs=-1)   # n_jobs=-1: all CPU cores
         scores = result["test_score"]
-        results.append((value, scores.mean(), scores.std()))
+        results.append((value, scores.mean(), scores.std(), scores))
     setattr(model, setting, used)          # put the used value back
 
     # 2. the best value
@@ -107,7 +103,7 @@ def try_values(title, pipe, setting, values, X, y, scorer, higher_is_better):
     print(f"\n  {title}  ({setting})")
     print(f"  {'value':>8}  {'mean':>9}  {'spread':>8}")
     lines = ["", f"**{title}** ({setting})", "", "| Value | Mean CV score | Spread (std) | |", "|---:|---:|---:|---|"]
-    for value, mean, spread in results:
+    for value, mean, spread, _ in results:
         mark = ""
         if value == used:
             mark = "used"
@@ -124,27 +120,31 @@ def section(title):
     return ["", "## " + title]
 
 
-def summary(title, rows, higher_is_better):
-    """Best CV score of our model (first row) next to each outside model, and who wins.
-    The verdict comes from the numbers: a difference smaller than the fold spread is called a tie."""
-    _, ours_mean, ours_spread = rows[0][1]
+def summary(title, best_of, ours, higher_is_better):
+    """The best setting of every model next to ours, and who wins. Every model sees the SAME 5
+    folds, so we compare fold by fold (paired): the difference to ours in each fold. A tie when
+    the average difference is smaller than the spread of those differences; else one is better."""
+    ours_folds = best_of[ours][3]
     print(f"\n  {title}")
     lines = ["", f"**Summary: {title}**", "",
-             "| Model | Best setting | Mean CV score | Spread (std) | vs ours |", "|---|---:|---:|---:|---|"]
-    for name, (value, mean, spread) in rows:
-        if name.endswith("(ours)"):
-            verdict = ""
+             "| Model | Best setting | Mean CV score | Spread (std) | Folds won vs ours | vs ours |",
+             "|---|---:|---:|---:|---:|---|"]
+    for name, (value, mean, spread, folds) in best_of.items():
+        if name == ours:
+            won, verdict = "", "released model"
         else:
-            ours_better = ours_mean > mean if higher_is_better else ours_mean < mean
-            gap = abs(ours_mean - mean)
-            if gap < ours_spread:
-                verdict = f"tie (gap {gap:.4f} < fold spread {ours_spread:.4f})"
-            elif ours_better:
+            # per fold: how much better than ours this model is (> 0 = better than ours)
+            diff = folds - ours_folds if higher_is_better else ours_folds - folds
+            won = f"{int((diff > 0).sum())} of {len(folds)}"
+            gap = abs(diff.mean())
+            if gap < diff.std():
+                verdict = f"tie (gap {gap:.4f} < spread of the fold differences {diff.std():.4f})"
+            elif diff.mean() < 0:
                 verdict = f"ours better by {gap:.4f}"
             else:
-                verdict = f"**outside model better by {gap:.4f}**"
-        print(f"  {name:<28} {str(value):>6}  {mean:>9.4f}  {spread:>8.4f}  {verdict}")
-        lines.append(f"| {name} | {value} | {mean:.4f} | {spread:.4f} | {verdict} |")
+                verdict = f"**{name} better by {gap:.4f}**"
+        print(f"  {name:<22} {str(value):>6}  {mean:>9.4f}  {spread:>8.4f}  {won:>7}  {verdict}")
+        lines.append(f"| {name} | {value} | {mean:.4f} | {spread:.4f} | {won} | {verdict} |")
     return lines
 
 
@@ -158,23 +158,24 @@ def tune():
 
     lines += section("Level: macro F1 (higher is better)")
     lv = level_rows(train)
+    best_level = {}
     for name, setting, values in LEVEL_TUNING:
-        pipe = models.level_candidates()[name]
-        table, best = try_values(name, pipe, setting, values, lv["text"], lv["level"],
-                                 LEVEL_SCORING["macro_f1"], higher_is_better=True)
+        table, best_level[name] = try_values(name, level_pipelines()[name], setting, values,
+                                             lv["text"], lv["level"], LEVEL_SCORING["macro_f1"],
+                                             higher_is_better=True)
         lines += table
-        if name == "logistic_regression":
-            ours_level = best
+    lines += summary("Level macro F1 (higher is better)", best_level, OURS["level"], higher_is_better=True)
 
     lines += section("Salary: MAE in USD (lower is better)")
     sal = salary_rows(train)
+    best_salary = {}
     for name, setting, values in SALARY_TUNING:
-        pipe = models.salary_candidates()[name]
-        table, best = try_values(name, pipe, setting, values, sal["text"], sal["salary_usd"],
-                                 SALARY_SCORING["mae"], higher_is_better=False)
+        table, best_salary[name] = try_values(name, salary_pipelines()[name], setting, values,
+                                              sal["text"], sal["salary_usd"], SALARY_SCORING["mae"],
+                                              higher_is_better=False)
         lines += table
-        if name == "ridge":
-            ours_salary = best
+    lines += summary("Salary MAE in USD (lower is better)", best_salary, OURS["salary"],
+                     higher_is_better=False)
 
     lines += section("CV role finder: top-3 accuracy (higher is better)")
     rows = roles.role_rows(train)
@@ -185,24 +186,6 @@ def tune():
         table, _ = try_values(name, pipe, setting, values, rows["text"], rows["role"],
                               roles.top3_accuracy, higher_is_better=True)
         lines += table
-
-    lines += section("Outside the course: linear SVM and Random Forest vs our models")
-    lines += ["", "Measured only; the app never uses them (the brief allows course models only). Each "
-              "outside model gets its main setting tuned on the same folds, so it gets its best chance."]
-    level_rows_ = [("logistic_regression (ours)", ours_level)]
-    for name, setting, values in OUTSIDE_LEVEL_TUNING:
-        table, best = try_values("level: " + name, outside_level_models()[name], setting, values,
-                                 lv["text"], lv["level"], LEVEL_SCORING["macro_f1"], higher_is_better=True)
-        lines += table
-        level_rows_.append((name, best))
-    salary_rows_ = [("ridge (ours)", ours_salary)]
-    for name, setting, values in OUTSIDE_SALARY_TUNING:
-        table, best = try_values("salary: " + name, outside_salary_models()[name], setting, values,
-                                 sal["text"], sal["salary_usd"], SALARY_SCORING["mae"], higher_is_better=False)
-        lines += table
-        salary_rows_.append((name, best))
-    lines += summary("Level macro F1 (higher is better)", level_rows_, higher_is_better=True)
-    lines += summary("Salary MAE in USD (lower is better)", salary_rows_, higher_is_better=False)
 
     TUNING_FILE.write_text("\n".join(lines) + "\n")
     print("\nwritten to docs/tuning_results.md")

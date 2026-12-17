@@ -28,6 +28,8 @@ from jobtracker.data import (LEVEL_SCORING, SALARY_SCORING, evaluate, level_rows
                              salary_rows)
 from jobtracker.db import connect, tashkent_now
 
+# 5 time-ordered folds: each trains on older posts and validates on the next newer ones.
+# Not random KFold: that would let the model learn from the future.
 CV = TimeSeriesSplit(n_splits=5)
 
 

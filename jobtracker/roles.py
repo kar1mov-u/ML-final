@@ -87,6 +87,8 @@ NOT_SKILLS = {"go", "c", "r", "rest", "english", "russian", "uzbek", "communicat
 
 def skill_vocabulary(skill_lists, min_posts=3):
     """Skills (lower-case) found by Gemini in at least `min_posts` vacancies, most common first."""
+    # min_posts=3: a skill in only 1-2 posts is usually a typo or a one-off; the model can't
+    # learn a role from it
     counts = Counter(s.strip().lower() for skills in skill_lists for s in set(skills))
     return [s for s, n in counts.most_common()
             if n >= min_posts and len(s) > 1 and s not in NOT_SKILLS]
@@ -156,8 +158,15 @@ class SkillVoteRole(BaseEstimator, ClassifierMixin):
 
 def skill_tfidf():
     """One feature per skill (weighted by how rare it is), not per word."""
-    return TfidfVectorizer(tokenizer=split_skills, token_pattern=None, lowercase=False,
-                           sublinear_tf=True)
+    return TfidfVectorizer(
+        # split on '|' (how SkillFinder joins skills), so "machine learning" stays one feature
+        tokenizer=split_skills,
+        # off, because the tokenizer above does the splitting
+        token_pattern=None,
+        # SkillFinder already returns lower-case skills
+        lowercase=False,
+        # a skill named 5 times is not 5x more important
+        sublinear_tf=True)
 
 
 def role_candidates(vocabulary):
@@ -167,11 +176,27 @@ def role_candidates(vocabulary):
             steps.append(("features", skill_tfidf()))
         return Pipeline(steps + [("model", model)])
     return {
+        # "prior": always the most common roles, with probabilities = their share of posts,
+        # so the dummy can also give a top 3
         "dummy_most_frequent": make(DummyClassifier(strategy="prior")),
         "smart_skill_vote": make(SkillVoteRole(), features=False),
+        # alpha = smoothing for skills never seen with a role; 0.1 is best by CV (log row 48)
         "naive_bayes": make(MultinomialNB(alpha=0.1)),
-        "logistic_regression": make(LogisticRegression(C=3, max_iter=5000, class_weight="balanced")),   # C by CV, log row 48
-        "knn": make(KNeighborsClassifier(n_neighbors=25, metric="cosine", weights="distance")),
+        "logistic_regression": make(LogisticRegression(
+            # C=3 best top-3 accuracy by CV (log row 48). Smaller than level's C=30: a short
+            # skill list has fewer features, so a stronger penalty is enough
+            C=3,
+            # more steps for the solver: 12 roles x every skill
+            max_iter=5000,
+            # rare roles (e.g. security) count as much as backend while learning
+            class_weight="balanced")),
+        "knn": make(KNeighborsClassifier(
+            # vote of the 25 most similar vacancies; best by CV (log row 48)
+            n_neighbors=25,
+            # compare which skills are listed, not how many
+            metric="cosine",
+            # closer vacancies get a bigger vote
+            weights="distance")),
     }
 
 

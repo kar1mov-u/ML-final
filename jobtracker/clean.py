@@ -103,6 +103,8 @@ def strip_salary(text: str) -> str:
 # 1. exact duplicates   -> same normalised-text hash
 # 2. near duplicates    -> TF-IDF cosine similarity >= THRESHOLD with an earlier post
 
+# 0.90 = almost the same text (a repost with a changed date or emoji); lower would also
+# merge different vacancies from one company that share a template
 THRESHOLD = 0.90
 CHUNK = 200          # posts compared per step (keeps memory low on the server)
 

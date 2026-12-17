@@ -1,6 +1,6 @@
 # Hyperparameter search
 
-Written by `python tune.py` on 2026-12-16. Train rows only (posted before 2026-09-01), the same 5 time-ordered folds as the model comparison. The test set is not read.
+Written by `python tune.py` on 2026-12-17. Train rows only (posted before 2026-09-01), the same 5 time-ordered folds as the model comparison. The test set is not read.
 "used" = the value written in models.py / roles.py; "best" = the best mean CV score.
 
 ## Level: macro F1 (higher is better)

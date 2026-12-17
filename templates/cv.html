@@ -3,67 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e1f">
   <title>Which IT roles fit my CV?</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <h1>Which IT roles fit my CV?</h1>
-  <p class="sub">Paste your CV (or just your skills). We find the skills we know from IT vacancies in
-    Uzbekistan and suggest the roles they fit. · <a href="/">Level &amp; salary of a vacancy</a></p>
-
-  <form method="post" action="/cv" id="cv">
-    <textarea name="text" id="text" placeholder="Paste your CV: experience, projects, skills, tools…"></textarea>
-    <div class="examples">No CV at hand? Try one:
-      <button type="button" data-example="Skills: Python, Django, Django REST Framework, PostgreSQL, Redis, Celery, Docker, Git. Built a REST API for an online shop and a Telegram bot with Aiogram.">Python</button>
-      <button type="button" data-example="Skills: HTML, CSS, JavaScript, TypeScript, React, Redux, Next.js, Tailwind, Git, Figma. Made landing pages and an admin panel.">Frontend</button>
-      <button type="button" data-example="Experience: Excel, SQL, Power BI, Python, Pandas, statistics. Built sales dashboards and weekly reports.">Data</button>
+  <div class="hero"><div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="logo">UZ</span>IT Jobs Uzbekistan</a>
+      <nav>
+        <a href="/">Level &amp; salary</a>
+        <a class="on" href="/cv">Roles for my CV</a>
+        <a href="/dashboard">Market</a>
+      </nav>
+    </header>
+    <div class="hero-text">
+      <span class="eyebrow"><i></i>Your CV text is never stored</span>
+      <h1>Which IT roles <em>fit my CV?</em></h1>
+      <p class="lead">Paste your CV, or just your skills. We find the skills that IT vacancies in Uzbekistan
+        ask for, suggest the 3 roles they fit, and what to learn next.</p>
     </div>
-    <button type="submit">Find roles</button>
-  </form>
+  </div></div>
 
-  {% if message %}<div class="card">{{ message }}</div>{% endif %}
-
-  {% if result %}
-    {% if result.error %}
-      <div class="card error">{{ result.error }}</div>
-    {% else %}
-      <div class="card">
-        <div class="label">Skills we found ({{ result.skills | length }})</div>
-        {% for s in result.skills %}<span class="skill">{{ s }}</span>{% endfor %}
-
-        <div class="label">Roles that fit these skills</div>
-        {% for r in result.roles %}
-          <div class="role">
-            <span class="name">{{ loop.index }}. {{ r.role }}</span> — {{ (r.probability * 100) | round | int }}%
-            <div class="prob"><div style="width: {{ (r.probability * 100) | round | int }}%"></div></div>
-            {% if r.missing %}<div class="missing">Often asked for in {{ r.role }} jobs: {{ r.missing | join(", ") }}</div>{% endif %}
-          </div>
-        {% endfor %}
-
-        <form method="post" action="/cv/feedback" class="feedback">
-          <div><b>Which role do you actually do or want?</b> (optional, helps the next model)</div>
-          <input type="hidden" name="id" value="{{ result.id }}">
-          <select name="role">
-            <option value="">my real role…</option>
-            {% for r in roles %}<option>{{ r }}</option>{% endfor %}
-          </select>
-          <button type="submit">Send</button>
-        </form>
+  <main class="wrap">
+    <div class="panel"><form method="post" action="/cv" id="cv">
+      <div class="field">
+        <textarea name="text" id="text" placeholder="Paste your CV: experience, projects, skills, tools…"></textarea>
+        <span class="count" id="count"></span>
       </div>
-    {% endif %}
-  {% endif %}
+      <div class="actions">
+        <div class="examples">Try one:
+          <button type="button" data-example="Skills: Python, Django, Django REST Framework, PostgreSQL, Redis, Celery, Docker, Git. Built a REST API for an online shop and a Telegram bot with Aiogram.">Python</button>
+          <button type="button" data-example="Skills: HTML, CSS, JavaScript, TypeScript, React, Redux, Next.js, Tailwind, Git, Figma. Made landing pages and an admin panel.">Frontend</button>
+          <button type="button" data-example="Experience: Excel, SQL, Power BI, Python, Pandas, statistics. Built sales dashboards and weekly reports.">Data</button>
+        </div>
+        <button type="submit" id="go" class="go">Find roles</button>
+      </div>
+    </form></div>
 
-  <p class="note">
-    Model version: <b>{{ version }}</b>. Suggestions come from about 3,000 IT vacancies posted in
-    Uzbekistan (Telegram channels and hh.uz), not from your personal data.<br>
-    <b>What we log:</b> the time, the list of skills we found, and the roles we suggested. <b>Your CV text is
-    not stored.</b> If you tell us your real role, it is stored with that suggestion and used as a label
-    for the next model.
-  </p>
+    {% if message %}
+      <div class="card {{ 'thanks' if message.startswith('Thank') else 'error' }}" id="result">{{ message }}</div>
+    {% endif %}
+
+    {% if result %}
+      {% if result.error %}
+        <div class="card error" id="result">{{ result.error }}</div>
+      {% else %}
+        <div class="card" id="result">
+          <div class="result-head"><h2>Roles that fit these skills</h2><span class="version">{{ version }}</span></div>
+          <div class="label">Skills we found ({{ result.skills | length }})</div>
+          <div class="skills">{% for s in result.skills %}<span class="skill">{{ s }}</span>{% endfor %}</div>
+
+          <div class="roles">
+          {% for r in result.roles %}
+            {% set pct = (r.probability * 100) | round | int %}
+            <div class="role{{ ' first' if loop.first }}">
+              <div class="rank">{{ loop.index }}</div>
+              <div>
+                <div class="head"><span class="name">{{ r.role }}</span><span class="pct">{{ pct }}%</span></div>
+                <div class="prob"><div style="width: {{ pct }}%"></div></div>
+                {% if r.missing %}<div class="missing"><b>Often asked for in {{ r.role }} jobs:</b> {{ r.missing | join(", ") }}</div>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+          </div>
+
+          <form method="post" action="/cv/feedback" class="feedback">
+            <div><b>Which role do you actually do or want?</b> Optional, it helps the next model.</div>
+            <input type="hidden" name="id" value="{{ result.id }}">
+            <select name="role">
+              <option value="">My real role…</option>
+              {% for r in roles %}<option>{{ r }}</option>{% endfor %}
+            </select>
+            <button type="submit">Send</button>
+          </form>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <div class="more">
+      <a href="/"><b>Level &amp; salary of a vacancy</b><span>Paste a job post and see its level and what it pays.</span></a>
+      <a href="/dashboard"><b>What the market wants</b><span>Postings per week, the most requested skills and salary by level.</span></a>
+    </div>
+
+    <div class="note">
+      <div class="note-title">What we log, and why</div>
+      The time, the list of skills we found, and the roles we suggested. <b>Your CV text is not stored.</b>
+      If you tell us your real role, it is stored with that suggestion and used as a label for the next model.<br>
+      Suggestions come from about 3,000 IT vacancies posted in Uzbekistan (Telegram channels and hh.uz), not
+      from your personal data. Model version <span class="version">{{ version }}</span>.
+    </div>
+  </main>
+  <footer>ML final project · IT job market tracker for the career centre</footer>
 
   <script>
+    const box = document.getElementById("text"), count = document.getElementById("count");
+    const words = () => { const n = box.value.trim().split(/\s+/).filter(Boolean).length;
+                          count.textContent = n ? n + (n === 1 ? " word" : " words") : ""; };
+    box.addEventListener("input", words); words();
     document.querySelectorAll("[data-example]").forEach(b =>
-      b.addEventListener("click", () => { document.getElementById("text").value = b.dataset.example; }));
+      b.addEventListener("click", () => { box.value = b.dataset.example; words(); box.focus(); }));
+    document.getElementById("cv").addEventListener("submit", () => {
+      const go = document.getElementById("go"); go.disabled = true; go.textContent = "Searching…";
+    });
+    const res = document.getElementById("result");
+    if (res) window.addEventListener("load", () => res.scrollIntoView({ block: "start" }));
   </script>
 </body>
 </html>

@@ -3,39 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e1f">
   <title>IT Job Market Dashboard</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <p><a href="/">← Estimate a vacancy</a></p>
-  <h1>IT job market in Uzbekistan</h1>
-  <p class="sub">{{ s.posts }} unique IT vacancies since {{ s.since }} (last 12 weeks), from public Telegram job channels.</p>
+  <div class="hero"><div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="logo">UZ</span>IT Jobs Uzbekistan</a>
+      <nav>
+        <a href="/">Level &amp; salary</a>
+        <a href="/cv">Roles for my CV</a>
+        <a class="on" href="/dashboard">Market</a>
+      </nav>
+    </header>
+    <div class="hero-text">
+      <span class="eyebrow"><i></i>Last 12 weeks · since {{ s.since }}</span>
+      <h1>The IT job market <em>in Uzbekistan</em></h1>
+      <p class="lead">Unique IT vacancies from public Telegram job channels and hh.uz, updated every week.</p>
+    </div>
+  </div></div>
 
-  <h2>Postings per week</h2>
-  {% set top = s.per_week | map(attribute=1) | max if s.per_week else 1 %}
-  <table>
-    {% for week, n in s.per_week %}
-      <tr><td style="width:80px">{{ week }}</td><td style="width:40px">{{ n }}</td>
-          <td><div class="bar" style="width: {{ (100 * n / top) | int }}%"></div></td></tr>
-    {% endfor %}
-  </table>
+  <main class="wrap">
+    {% set weekly = s.per_week | map(attribute=1) | list %}
+    <div class="stats">
+      <div class="panel"><div class="label">Vacancies</div><div class="stat">{{ "{:,}".format(s.posts) }}</div></div>
+      <div class="panel"><div class="label">Per week</div>
+        <div class="stat">{{ ((weekly | sum) / (weekly | length)) | round | int if weekly else 0 }} <small>on average</small></div></div>
+      <div class="panel"><div class="label">Top skill</div><div class="stat">{{ s.top_skills[0][0] if s.top_skills else "–" }}</div></div>
+    </div>
 
-  <h2>Most requested skills</h2>
-  {% set top = s.top_skills[0][1] if s.top_skills else 1 %}
-  <table>
-    {% for skill, n in s.top_skills %}
-      <tr><td style="width:160px">{{ skill }}</td><td style="width:40px">{{ n }}</td>
-          <td><div class="bar" style="width: {{ (100 * n / top) | int }}%"></div></td></tr>
-    {% endfor %}
-  </table>
+    <div class="panel">
+      <h2>Postings per week</h2>
+      <p class="sub">Week starting on the date shown.</p>
+      {% set top = weekly | max if weekly else 1 %}
+      <div class="columns">
+        {% for week, n in s.per_week %}
+          <div class="col" title="{{ week }}: {{ n }} vacancies"><span class="v">{{ n }}</span>
+            <div class="b" style="height: {{ (100 * n / top) | int }}%"></div></div>
+        {% endfor %}
+      </div>
+      <div class="col-names">{% for week, n in s.per_week %}<span>{{ week }}</span>{% endfor %}</div>
+    </div>
 
-  <h2>Median posted salary by level (USD per month)</h2>
-  <table>
-    <tr><th>Level</th><th>Posts with salary</th><th>Median</th></tr>
-    {% for level, n, median in s.salary_by_level %}
-      <tr><td>{{ level }}</td><td>{{ n }}</td><td>${{ median }}</td></tr>
-    {% endfor %}
-  </table>
-  <p class="sub" style="margin-top:16px">Posted salaries are not paid salaries, and many posts hide the salary.</p>
+    <div class="panel">
+      <h2>Most requested skills</h2>
+      <p class="sub">How many of these vacancies ask for each skill.</p>
+      {% set top = s.top_skills[0][1] if s.top_skills else 1 %}
+      <ol class="ranked">
+        {% for skill, n in s.top_skills %}
+          <li><span class="n">{{ loop.index }}</span><span>{{ skill }}</span>
+            <div class="bar" style="width: {{ (100 * n / top) | int }}%"></div><span class="c">{{ n }}</span></li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    <div class="panel">
+      <h2>Median posted salary by level</h2>
+      <p class="sub">USD per month, only posts that state a salary.</p>
+      <div class="levels">
+        {% for level, n, median in s.salary_by_level %}
+          <div class="tile lv-{{ level }}">
+            <div class="label">{{ level }}</div>
+            <div class="big">${{ "{:,}".format(median) }}</div>
+            <div class="why">from {{ n }} posts</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="note">
+      <div class="note-title">Read with care</div>
+      Posted salaries are not paid salaries, and many posts hide the salary.
+    </div>
+  </main>
+  <footer>ML final project · IT job market tracker for the career centre</footer>
 </body>
 </html>

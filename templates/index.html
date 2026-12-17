@@ -54,16 +54,15 @@
           <div class="tiles">
             <div class="tile lv-{{ result.level }}">
               <div class="label">Level</div>
-              <div class="big">{% if result.level_source == "guess" %}<small>probably</small> {% endif %}{{ result.level }}</div>
-              {% if result.level_source == "differs" %}<span class="tag guess">model's estimate</span>
-              {% elif result.level_source == "guess" %}<span class="tag guess">rough guess</span>
-              {% else %}<span class="tag">stated in the post</span>{% endif %}
+              <div class="big">{{ result.level }}</div>
+              {% if result.confidence %}<span class="tag">model is {{ (result.confidence * 100) | round | int }}% sure</span>
+              {% else %}<span class="tag guess">rule-based guess</span>{% endif %}
               {# ladder: fill every step up to the predicted level #}
               {% set levels = ["junior", "middle", "senior"] %}
               {% set at = levels.index(result.level) if result.level in levels else -1 %}
               <div class="ladder">{% for lv in levels %}<span class="{{ 'fill' if loop.index0 <= at }}"></span>{% endfor %}</div>
               <div class="ladder-names">{% for lv in levels %}<span class="{{ 'on' if loop.index0 == at }}">{{ lv }}</span>{% endfor %}</div>
-              <p class="why">{{ result.reason[0] | upper }}{{ result.reason[1:] }}.</p>
+              <p class="why">Read from the whole text: level words, years of experience, skills.</p>
             </div>
 
             <div class="tile">

@@ -24,7 +24,7 @@ from jobtracker.data import (LEVEL_SCORING, SALARY_SCORING, evaluate, level_rows
                              salary_rows)
 from jobtracker.db import connect, tashkent_now
 from jobtracker.service import Predictor
-from train import cross_validate_all
+from train import cross_validate_all, salary_spread
 
 PROMOTION_LOG = ROOT / "docs" / "promotion_log.md"
 
@@ -110,10 +110,9 @@ def main(argv=None):
                  "user_corrections": len(extra), "heldout_week_start": f"{week_start:%Y-%m-%d}",
                  "heldout_posts": len(week)},
         "cv": cv,
-        "salary_cv_mae": cv["salary"][salary_name]["mae"],
-        # the app shows "half of similar jobs pay between ..." from these CV ratios (same salary model type)
-        **({"salary_range_ratio": live.meta["salary_range_ratio"]}
-           if "salary_range_ratio" in live.meta and salary_name == live.meta["salary_model"] else {}),
+        # the app shows "half of similar jobs pay between ..." from these ratios
+        "salary_range_ratio": salary_spread(models.salary_candidates()[salary_name],
+                                            train_salary["text"], train_salary["salary_usd"]),
         "test": None,
         "gate": {"against": live.version, "live": old, "candidate": new, "promoted": promoted},
     })

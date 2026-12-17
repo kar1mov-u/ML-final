@@ -19,7 +19,7 @@ was chosen the same way: `python tune.py` reruns that search (it changes no mode
 |---|---|---|
 | Dummy (most frequent level / median salary) | 0.24 | 711 |
 | Smart baseline (keyword rule / title-keyword median) | 0.76 | 711 |
-| Keyword rule, experience ranges fixed (v2) | **0.80** | – |
+| Keyword rule, experience ranges fixed (v2; code removed 2026-12-17, in git history) | **0.80** | – |
 | Naive Bayes | 0.30 | – |
 | Logistic Regression (C=30) | 0.72 | – |
 | Linear Regression | – | 595 |
@@ -91,14 +91,18 @@ hh.uz vacancies  ──┘         │
 | `jobtracker/models.py` | the models (baselines + course models) and saving/loading versions |
 | `jobtracker/service.py` | what the app does: input checks, prediction, log, feedback, dashboard, monitoring, CV role finder |
 | `notebooks/data_exploration.ipynb` | data exploration step by step (train part only): cleaning funnel, both targets, roles and skills, unusual values, traps from the brief |
-| `notebooks/eda.ipynb` | model checks: level reading-vs-predicting, learning curve, 20 worst errors, label check |
+| `notebooks/model_checks.ipynb` | model checks (train part only): level reading-vs-predicting, learning curve, 20 worst errors, label check |
+| `tests/` | pytest: cleaning, hh parsing, models, roles, the app |
 
 ## Data
 Public Telegram IT job channels and hh.uz (with permission, `docs/hh_permission.md`): 7,984 posts
 (2019 – Nov 2026), 6,679 after removing reposts, 4,375 IT vacancies (3,421 train, 954 test from
 2026-09-01). Phone numbers, e-mails, @usernames, links and names are removed before anything is
 stored. Gemini reads each post and fills in the labels (data cleaning only, never the served
-prediction). A second reading of 100 posts agreed on 96% of levels (`docs/labels/label_check.md`).
+prediction). A second reading of 100 posts **by another AI (Claude), not by us**, agreed on 96% of levels
+(`docs/labels/label_check.md`); the human check (`docs/labels/hand_labels.csv`) is still to do.
+Past hh.uz vacancies (before our first crawl) were added once from the Internet Archive's public index;
+that one-off code was removed on 2026-12-17 and is in git history (commit `cf2e0f7`, `hh.wayback_ids`).
 Posts are in Uzbek, Russian and English, so Gemini also translates every IT vacancy to English
 (offline, table `translations`) and the models are trained on English text only: one vocabulary
 instead of three (experiment log rows 40–42). The app therefore asks users for English text.
@@ -118,8 +122,41 @@ python extract.py --seeker-roles   # CV role finder: the role each job seeker wa
 python train.py --roles --cv-only  # CV role finder: compare role models (CV on train only)
 python app.py                      # http://127.0.0.1:8000
 ```
-Templates the course asks for: `docs/experiment_log.md`, `docs/error_analysis_*.md`, `docs/decision_note.md`,
-`docs/release_checklist.md`, `docs/model_card_v1.md`, `docs/model_card_v3.md`, `docs/monitoring_report.md`, `docs/swap_and_break.md`.
+Try it: paste a post, then the same post with "Senior" changed to "Junior" (does the level follow the word?);
+the same post with and without "3000$" (the salary must not change: leakage guard); `MODEL_VERSION=v1 python app.py`
+then `/health` (a rollback).
+
+## How to read the code
+The code has two halves that meet only at the **model files** and the **database**:
+- **Offline** (`collect.py`, `extract.py`, `train.py`, `retrain.py`, `weekly.py`): collect, label with Gemini,
+  translate, train, retrain. Gemini is used only here.
+- **Online** (`app.py` → `jobtracker/service.py`): check the input, predict with the saved sklearn Pipeline,
+  log. No Gemini, no outside call.
+
+Reading order: `CLAUDE.md` (the rules) → `jobtracker/config.py` (`TEST_START`) → `db.py` and `clean.py`
+(privacy, reposts, leakage guard, salary → USD) → `llm.py` (labels) → `data.py` (one post per repost group,
+date split, metrics) → `models.py` (every candidate is `clean → TF-IDF → model` in one Pipeline; the model
+files) → `train.py` → `roles.py` → `service.py` and `app.py` → `retrain.py` and `weekly.py` → `tests/`.
+
+**Where each rule is enforced**
+
+| Rule | Enforced by | Tested by |
+|---|---|---|
+| No personal data stored with job posts | `db.insert_post` always calls `clean.scrub_pii` | `test_clean.py`, `test_hh.py::test_stored_text_is_scrubbed` |
+| The CV text is not stored | `service.log_roles` logs only the skills found | `test_roles.py::test_cv_page_logs_skills_not_the_cv` |
+| Split by date, reposts never cross it | `config.TEST_START`, `clean.assign_dup_groups`, `data.load_vacancies` | `test_models.py::test_split_by_date` |
+| No salary leakage into the input | `models.clean_texts` → `clean.strip_salary`, **inside** the Pipeline | `test_clean.py::test_strip_salary_*` |
+| Model choice by CV on train only; test used once | `train.py` (`TimeSeriesSplit`, train rows), `--final` + `models.released()` | – |
+| Same preprocessing in training and serving | one saved Pipeline; no LLM at serving time | `test_models.py::test_every_candidate_trains_and_predicts` |
+| Bad input never crashes; a broken model file never takes the app down | `service.check_input`, `check_feedback`, `check_cv`; `app.get_predictor` | `test_app.py`, `test_roles.py::test_cv_input_checks` |
+| A new version only if it beats the live one | `retrain.beats` on the same held-out posts | – |
+| Polite, permitted scraping | `hh.Client` (delay, User-Agent, stop on block) | `test_hh.py::test_search_is_the_only_query_url` |
+
+**The paperwork** (`docs/`): `data_plan.md`, `first_50_rows.csv`, `hh_permission.md` (week 9) ·
+`experiment_log.md` (every run, failures kept) · `error_analysis_level.md`, `error_analysis_salary.md` ·
+`labels/label_check.md` · `decision_note.md`, `release_checklist.md`, `model_card_v1.md` (v1) ·
+`model_card_v3.md`, `model_card_roles_v1.md`, `promotion_log.md` (what is live) · `monitoring_report.md`,
+`swap_and_break.md` (week 14) · `tuning_results.md` · `defense_guide.md` (viva questions and answers).
 
 ## How to deploy
 **Where it runs:** [Railway](https://railway.com), project `it-job-estimator`, service `web`. Railway builds
@@ -147,8 +184,8 @@ the volume, so posts, predictions and labels survive (tested 2026-11-26).
 
 ## What we learned
 - **The level label is mostly written in the post.** A model that reads the level word or the years
-  scores high but predicts little; we report "stated" vs "guessed" separately, and only the guess is
-  real prediction (Logistic Regression 0.59 vs rule 0.18 there).
+  scores high but predicts little; split by what the post states, only posts with neither are real
+  prediction (Logistic Regression 0.59 vs rule 0.18 there, `notebooks/model_checks.ipynb` section 1).
 - **Simple models, honest numbers.** Feature engineering got the level to 0.84, but most of that was
   reading the answer; plain TF-IDF with course models is easier to explain and the comparison is fair.
 - **Posts are not the market.** Posted salaries are not paid salaries, many posts hide the salary

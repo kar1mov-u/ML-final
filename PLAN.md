@@ -7,7 +7,7 @@ Owner: **A** / **B** (partner split — both must show commits + experiment-log 
 
 ---
 
-**Status on 2026-12-15:** v3 is live. Open: 10 outside users (6.6), beta feedback (5.5), hand labels (2.4),
+**Status on 2026-12-17:** v3 is live; code simplified again on 2026-12-17 (README "Code"). Open: 10 outside users (6.6), beta feedback (5.5), hand labels (2.4),
 error causes (4.4), phone check (6.3), monitoring report TODOs (7.4), swap-and-break (7.5), final report,
 Team section, backup video and viva prep (phase 8). Notes on older tasks describe the code as it was then;
 the current layout is the README "Code" table.
@@ -46,19 +46,19 @@ Telegram channels (public t.me/s pages) ─► PII scrub ─► dedupe ─► ra
 
 ## Phase 1 — Data collection (≈ 2–3 days)
 - [x] **1.1** DB schema (SQLite or Postgres): `raw_posts`, `vacancies`, `prediction_log`, `extraction_runs`. *(A)*
-- [x] **1.2** `collect/telegram_web.py` — public t.me/s pages (Telethon optional later): pull full history of each channel, store `channel, msg_id, date, raw_text`; skip already stored `(channel, msg_id)`. *(B)*
+- [x] **1.2** `jobtracker/telegram.py` — public t.me/s pages (Telethon optional later): pull full history of each channel, store `channel, msg_id, date, raw_text`; skip already stored `(channel, msg_id)`. *(B)*
 - [x] **1.3** hh.uz scraper `jobtracker/hh.py` + `python collect.py` (hh search for IT roles → vacancy pages, robots-checked, IT filter, `hh_meta` with structured salary; parsing in the same file). Run `--probe`, then the full crawl. *(A)* — runs weekly on Railway
 - [x] **1.4** Dedupe: exact `(channel,msg_id)` + near-duplicate text (normalized hash / TF-IDF cosine > 0.9) → `dup_group_id`. *(A)*
 - [x] **1.5** Export first 50 rows for the checkpoint. *(B)*
 
 ## Phase 2 — LLM extraction & labels (≈ 2–3 days)
 - [x] **2.1** Define JSON schema (Pydantic): `is_job_post, is_it_job, title, level{junior,middle,senior,lead,unknown}, salary_min, salary_max, currency, salary_period, skills[], language`. *(B)*
-- [x] **2.2** `extract/llm_extract.py` — `messages.parse()` with schema; store `extracted_json, llm_model, prompt_version`. Never re-extract a post already done. *(B)*
+- [x] **2.2** `jobtracker/llm.py` + `extract.py` — structured output with schema; store `extracted_json, llm_model, prompt_version`. Never re-extract a post already done. *(B)*
 - [x] **2.3** Pack 10 posts per request + rate limiting + resumable runs (free-tier quota); same script for weekly new posts. *(B)*
-- [~] **2.4** Hand-label ~100 posts (both partners, 50 each) → measure LLM agreement per field; record in report. *(A+B)* — sheet `docs/labels/hand_labels.csv` created (50 A / 50 B); fill it, then `notebooks/eda.ipynb` section 8
+- [~] **2.4** Hand-label ~100 posts (both partners, 50 each) → measure LLM agreement per field; record in report. *(A+B)* — sheet `docs/labels/hand_labels.csv` created (50 A / 50 B); fill it, then `notebooks/model_checks.ipynb` section 4
 - [x] **2.5** One salary-normalization rule: convert to USD/month (fixed documented rate), "from X" → rule (e.g. min=X, max=NaN, use min), drop absurd values. *(A)*
 - [x] **2.6** Level label rule: LLM finds the named level + years, `final_level()` in code applies the rule (prompt v2); documented + tested. *(A)*
-- [x] **2.7** EDA notebook: counts, salary distribution, % with salary, level balance, how salary-posts differ from no-salary posts (bias trap). *(A)* — `notebooks/eda.ipynb` (train only); finding: no-salary posts are 40% junior vs 9%
+- [x] **2.7** EDA notebook: counts, salary distribution, % with salary, level balance, how salary-posts differ from no-salary posts (bias trap). *(A)* — `notebooks/data_exploration.ipynb` (train only); finding: no-salary posts are 40% junior vs 9%
 
 ## Phase 3 — Split, baselines, app skeleton (≈ 2 days) — CHECKPOINT wk 10
 - [x] **3.1** **Test split on day one, by date**: last N weeks = test, frozen. Dupe groups never cross the split. Save split boundary in config. *(A)* — `TEST_START = 2026-09-01` in config, `jobtracker/data.py`, tested
@@ -76,7 +76,7 @@ Telegram channels (public t.me/s pages) ─► PII scrub ─► dedupe ─► ra
 - [x] **4.1** `prediction_log` written on every request: time (Tashkent), input summary, prediction, confidence, model_version, label, label_time. *(B)* — `predict.log_prediction`
 - [x] **4.2** Tell users what is logged (notice on the page). *(B)* — notice on the page
 - [x] **4.3** First real models in CV: MultinomialNB + LogReg (level); LinReg + kNN + DecisionTree (salary). *(A)* — CV run 2026-11-19, see experiment log rows 5–9
-- [~] **4.4** Error worksheet 1: 20 worst validation predictions, cause per row, count causes → decide data vs model fix. *(A+B)* — worksheets generated (`notebooks/eda.ipynb (section 7)` → `docs/error_analysis_*.md`); fill Cause column
+- [~] **4.4** Error worksheet 1: 20 worst validation predictions, cause per row, count causes → decide data vs model fix. *(A+B)* — worksheets generated (`notebooks/model_checks.ipynb` section 3 → `docs/error_analysis_*.md`); fill Cause column
 - [ ] **4.5** Optional k-means on skills/TF-IDF for the dashboard ("job clusters") — uses the wk 11 topic. *(A)*
 
 ## Phase 5 — Pipeline, CV, beta (≈ 3 days) — CHECKPOINT wk 12
@@ -101,7 +101,7 @@ Telegram channels (public t.me/s pages) ─► PII scrub ─► dedupe ─► ra
 - [x] **7.3** `retrain.py` with **promotion gate**: v2 replaces v1 only if better on the same held-out latest week. Log decision either way. *(A)* — `retrain.py`: latest week held out, user corrections added, `models/LIVE` only if better; `docs/promotion_log.md` — v2 and v3 promoted 2026-12-09, v4 refused 2026-12-14
 - [~] **7.4** Monitoring report (1 page). *(A)* — draft in `docs/monitoring_report.md`; fill the TODOs and update the numbers
 - [ ] **7.5** Swap-and-break lab: attack another pair; answer attacks on ours (non-IT post, English post, absurd salary, 3-word description). *(A+B)*
-- [x] **7.6** Advanced (if time): Dockerfile + ≥3 tests (data check, model smoke, input check); "skills linked to higher pay" from LinReg coefficients (correlation ≠ cause). *(A/B)* — Dockerfile (built + health-checked), 17 tests, `(removed in the simplification)` → `docs/skills_and_pay.md`
+- [x] **7.6** Advanced (if time): Dockerfile + ≥3 tests (data check, model smoke, input check); "skills linked to higher pay" from LinReg coefficients (correlation ≠ cause). *(A/B)* — Dockerfile (built + health-checked), 40 tests; the "skills linked to higher pay" analysis was removed in the 2026-12-01 simplification
 
 ## Phase 8 — Final submission (week 15)
 - [ ] **8.1** Final report (10-section structure from CLAUDE.md). *(A+B)*

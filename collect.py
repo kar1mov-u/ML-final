@@ -3,7 +3,6 @@
     python collect.py                      # weekly: new Telegram posts + active hh.uz IT vacancies
     python collect.py --telegram-only      # skip hh.uz
     python collect.py --full --pages 150   # first backfill: page further back in Telegram
-    python collect.py --wayback 20260801   # past hh.uz vacancies found in the Wayback Machine
 Afterwards: python extract.py (Gemini labels). Safe to stop and re-run: stored posts are skipped.
 """
 import argparse
@@ -11,7 +10,7 @@ import argparse
 from jobtracker.clean import assign_dup_groups
 from jobtracker.config import CHANNELS
 from jobtracker.db import connect
-from jobtracker.hh import DELAY_SECONDS, Blocked, Client, collect_hh, search_ids, wayback_ids
+from jobtracker.hh import DELAY_SECONDS, Blocked, Client, collect_hh, search_ids
 from jobtracker.telegram import collect_channel
 
 
@@ -21,7 +20,6 @@ def main(argv=None):
     parser.add_argument("--full", action="store_true", help="Telegram: page back past known posts")
     parser.add_argument("--pages", type=int, default=50, help="Telegram: max pages per channel")
     parser.add_argument("--telegram-only", action="store_true")
-    parser.add_argument("--wayback", metavar="YYYYMMDD", help="hh.uz: past vacancies since this date")
     args = parser.parse_args(argv)
     conn = connect()
 
@@ -36,8 +34,7 @@ def main(argv=None):
     if not args.telegram_only:
         try:
             client = Client(DELAY_SECONDS)          # one client: the delay covers every request
-            ids = wayback_ids(args.wayback) if args.wayback else search_ids(client)
-            print(f"hh.uz: {collect_hh(conn, ids, client)}")
+            print(f"hh.uz: {collect_hh(conn, search_ids(client), client)}")
         except Blocked as exc:
             print(f"hh.uz STOPPED: {exc}. Wait a day before trying again; do not lower the delay.")
         conn.commit()

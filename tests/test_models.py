@@ -44,15 +44,12 @@ def test_split_by_date(tmp_path):
     assert list(df["level"]) == ["senior", "senior"]            # lead merged into senior
 
 
-def test_experience_range_reads_lower_number_only_in_v2():
+def test_experience_range_reads_the_upper_number():
+    """Known weakness of the keyword baseline (v0, v1): "1–3 years" is read as 3 years."""
     from jobtracker.models import years_required
     text = "work experience: 1–3 years, python"
-    assert years_required(text) == 3.0                          # v1 behaviour, kept frozen
-    assert years_required(text, lowest_in_range=True) == 1.0    # v2 candidate
-    assert years_required("from 1 to 3 years", lowest_in_range=True) == 1.0
-    assert years_required("3+ years of experience", lowest_in_range=True) == 3.0
-    rule = KeywordLevelRule(lowest_in_range=True).fit(["x"], ["middle"])
-    assert list(rule.predict([text])) == ["middle"]
+    assert years_required(text) == 3.0
+    assert years_required("3+ years of experience") == 3.0
     assert list(KeywordLevelRule().fit(["x"], ["middle"]).predict([text])) == ["senior"]
 
 
@@ -69,4 +66,3 @@ def test_retrain_saves_the_candidates_own_cv_scores():
     assert cv["level"]["logistic_regression"]["macro_f1"] >= 0          # measured, not copied
     assert cv["salary"]["ridge"]["mae"] >= 0
     assert cv["level"]["smart_keyword_rule"] == {"macro_f1": 0.5}       # others kept for comparison
-    assert "keyword_rule_ranges" in cv_scores(df, "keyword_rule_ranges", "ridge", old)["level"]

@@ -6,7 +6,7 @@ import app
 import weekly
 from jobtracker import models
 from jobtracker.config import TASHKENT
-from jobtracker.service import check_feedback, check_input, level_reason
+from jobtracker.service import check_feedback, check_input
 
 
 def test_input_checks():
@@ -31,11 +31,12 @@ def test_feedback_checks():
     assert check_feedback("", "abc")[0]                         # not a number
 
 
-def test_level_is_called_stated_or_guess():
-    assert level_reason("Senior Java developer, Spring")[0] == "stated"
-    assert level_reason("Java developer, 2 years of experience, Spring")[0] == "stated"
-    assert level_reason("Java developer, Spring, PostgreSQL")[0] == "guess"
-    assert level_reason("Java developer, work experience: 1–3 years")[2] == "middle"
+def test_prediction_has_level_confidence_and_salary_range():
+    result = app.get_predictor().predict("We are hiring a Senior Java developer: 5+ years of "
+                                         "experience with Spring, PostgreSQL, Kafka and Docker.")
+    assert result["level"] in ("junior", "middle", "senior")
+    assert result["confidence"] is None or 0 < result["confidence"] <= 1
+    assert result["salary_low"] <= result["salary_usd"] <= result["salary_high"]
 
 
 def test_health_and_missing_model_keeps_current(monkeypatch):

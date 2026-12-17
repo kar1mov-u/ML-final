@@ -245,7 +245,7 @@ it scores 0.58 and the rule 0.13. But the gate had only 68 posts with a level, s
 **The level label comes from level words and years, and the model sees those words. Isn't it just reading the answer?**
 "Often, yes. 56% of labelled posts name the level and 39% give years. We measured it: with those clues removed, Logistic
 Regression gets 0.45, against 0.24 for the dummy. So real prediction from the job content is much harder. That's why the
-page separates 'stated in the post' from 'rough guess'."
+app shows how sure the model is for each answer."
 
 **Why was the v1 test score (0.60) so much lower than CV (0.76)?**
 "The test period is 71% hh.uz posts, while training is 99% Telegram. hh.uz writes '1–3 years', and our rule read the

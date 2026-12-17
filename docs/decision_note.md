@@ -21,7 +21,7 @@ The test set has not been looked at.
   salary Ridge 567, linear regression 595, kNN 605, tree 666, keyword median 711, dummy 711.
 - **What the learning curve says:** (newest 20% of train as validation) salary MAE 483 → 455 USD from
   548 to 2,736 training posts, still falling slowly, so weekly collection helps salary. Level F1 is flat
-  (0.73–0.79), so more posts of the same kind will not help level much. (`notebooks/eda.ipynb`, section 6.)
+  (0.73–0.79), so more posts of the same kind will not help level much. (`notebooks/model_checks.ipynb`, section 2.)
 - **What we release as v1, and why:**
   **Level: the keyword rule. Salary: Ridge regression.** Both are the best CV scores, chosen before the
   test set is opened. The rule beats logistic regression where the post names the level (0.79 vs 0.69,

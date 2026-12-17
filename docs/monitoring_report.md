@@ -36,7 +36,7 @@ These are also one week's numbers, so they will move. The labels come from Gemin
 
 ## Inputs unlike the training data
 - 31 of 60 inputs name no level and no years (about 25% of our collected posts do). For these the answer is
-  a rough guess, and the app says so.
+  close to a guess; the app shows the model's confidence, which is lower for such posts.
 - Texts that are not English, too short or too long are refused before prediction and are not logged, so we
   cannot count them.
 

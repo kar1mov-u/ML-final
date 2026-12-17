@@ -6,8 +6,8 @@ Where the vacancy ids come from
                  ONLY query-string URL we request (robots.txt disallows '*?*' for crawlers in
                  general; hh allowed it for this project). For logged-out visitors hh shows only
                  ACTIVE vacancies (archived=true and date filters are ignored, tested 2026-11-22).
-- wayback_ids(): past vacancy ids from the Internet Archive's public index. Archived vacancies
-                 stay viewable at /vacancy/<id>.
+- past ids (before the first crawl) were taken once from the Internet Archive's public index
+                 (Wayback Machine); that one-off code is in git history, see the README "Data".
 
 How we fetch (Client)
 - one request at a time, a delay between requests, honest User-Agent, robots.txt checked
@@ -322,21 +322,6 @@ def search_ids(client: Client, roles=IT_ROLES, log=print) -> Iterator[int]:
             seen |= new
             yield from sorted(new)
         log(f"  search: role {role} done ({i}/{len(roles)}), {len(seen)} ids so far")
-
-
-def wayback_ids(since: str = "20260801", log=print) -> list:
-    """hh.uz vacancy ids the Wayback Machine captured since `since` (YYYYMMDD), newest first."""
-    found = set()
-    for host in ("hh.uz", "tashkent.hh.uz"):
-        url = (f"https://web.archive.org/cdx/search/cdx?url={host}/vacancy/*&from={since}"
-               f"&collapse=urlkey&fl=original&limit=50000")
-        try:
-            resp = requests.get(url, headers=HEADERS, timeout=240)
-            resp.raise_for_status()
-            found |= _vacancy_ids(resp.text)
-        except requests.RequestException as exc:
-            log(f"  wayback index for {host} failed ({type(exc).__name__}); try again later")
-    return sorted(found, reverse=True)
 
 
 # --- the collection run ----------------------------------------------------------------------
